@@ -8,6 +8,8 @@ Pin the revision and verify SHA256SUMS against a trusted copy before generation.
 
 - [Application schema](v3/application.schema.json) defines the document shape.
 - [Type registry](v3/field-types.json) supplies the mappings. Reject unsupported capabilities explicitly.
+- [JSON constraint catalog](v3/json-constraints.json) lists portable string assertions for nested documents.
+- [Cabinet examples](examples/v3/cabinets/) include separate rules for writes and related records.
 - [Semantics](v3/README.md) and [vectors](v3/conformance/) define behavior beyond JSON Schema.
 - [Fingerprint and ChangeSet](v3/changeset.md) bind an ordered migration to a known source revision.
 - [Raw wire vectors](v3/conformance/wire.json) exercise the parser before a map can discard duplicate keys.

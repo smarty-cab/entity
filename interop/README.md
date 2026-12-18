@@ -44,6 +44,11 @@ One codec runs a self-check. For multiple codecs the suite exercises all ordered
    model revision checks, retries and rollback after a deliberately failing unique index.
 4. Codec A → SQL via Python → ChangeSet → target model and SQL → codec B. The fixtures
    verify the new caption key and reject title. The typed codecs cover one exchange model.
+5. All five [reference cabinets](../examples/v3/cabinets/) exercise SQL binding, catalog
+   verification and linked sample records. Generic adapters check the 58 read contracts,
+   unknown properties and [field vectors](../examples/v3/cabinets/field-cases.json) using
+   the example write contracts. The Python rules check the resulting rows and relationships
+   separately. Stateless codecs cannot infer stored values or inspect other tables.
 
 The [optional starter test](starters.md) separately exercises actual storage drivers, HTTP
 and administrative forms. It requires two externally built binaries and runs outside core CI.

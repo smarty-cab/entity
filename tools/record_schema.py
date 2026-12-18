@@ -1,6 +1,6 @@
 """Compile a validated Entity collection into closed Draft 2020-12 record schemas."""
 
-from entity import MAX, check, validate
+from entity import MAX, check, json_contract, validate
 
 # Use the common regular expression subset understood by Rust, JS and Go.
 DAY = (
@@ -21,9 +21,9 @@ def spec(f, ids):
     if tag == "manyToMany":
         return {"type": "array", "uniqueItems": True, "items": ids[f["target"]]}
     if tag == "json":
-        return {"allOf": [{"not": {"type": "null"}}, f.get("schema", {})]}
+        return {"allOf": [{"not": {"type": "null"}}, json_contract(f.get("schema", {}))]}
     if tag in ("integer", "money"):
-        return {"type": "integer", "minimum": -MAX, "maximum": MAX}
+        return {"type": "integer", "minimum": f.get("minimum", -MAX), "maximum": f.get("maximum", MAX)}
     if tag == "boolean":
         return {"type": "boolean"}
     if tag == "enum":

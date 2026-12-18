@@ -74,10 +74,33 @@ A Codex rule identifies a validation rule. The application defines visibility an
 | json | Portable JSON stored as compact UTF-8 JSON in TEXT with keys in canonical order. Compare decoded values. A top-level null always means SQL NULL and requires nullable=true. Nested null remains JSON null. Wrap a domain null in an object to distinguish it from SQL NULL. |
 
 A json.schema is an inline object. Allowed Draft 2020-12 keywords are type, enum, properties,
-required, additionalProperties (boolean), items, minItems, maxItems, minLength and maxLength.
-Child schemas are objects. Reject references and other keywords. Check the schema itself,
-then validate every non-null value. Specify required and additionalProperties=false at each
-object boundary to enforce exact keys. See the [exchange model](conformance/model.json).
+required, additionalProperties (boolean), items, minItems, maxItems, minLength, maxLength,
+minimum, maximum, pattern and format. Child schemas are objects. Reject references and other
+keywords. Specify required and additionalProperties=false at each object boundary to enforce
+exact keys. See the [exchange model](conformance/model.json).
+
+### Portable constraints
+
+- Entity integer and money fields and inline JSON schemas of type integer accept optional
+  inclusive `minimum` and `maximum` in the portable integer range. Money bounds use minor units.
+  Reject inverted limits and invalid defaults. Check these limits on every non-null value.
+  Scalar columns use SQL CHECKs. For explicitly bounded columns SQLite also checks integer
+  storage after affinity conversion. JSON documents still require application validation.
+- In an inline schema of type string, use at most one of `pattern` and `format`. Accept only
+  the exact expressions and format names in the [portable catalog](json-constraints.json).
+  Reject unlisted expressions before compiling them. This keeps matching consistent across
+  regex engines. The current format is `ipv4` (four decimal octets, no extra leading zeros).
+  Expand the name to its pattern for validation, reject CR and LF anywhere in constrained
+  strings, and retain the original schema in the model fingerprint. Apply this recursively
+  through properties and items, including when checking defaults. Treat enum values as data.
+- An Entity field's own `format` remains a presentation hint. It grants no permission to render
+  HTML, navigate to a URL or fetch a resource. Apply a separate publishing policy to untrusted
+  links. The [example rules](../examples/v3/cabinets/README.md) illustrate this distinction.
+- Sort validated decimals numerically before pagination. Use an exact comparison, including
+  for values beyond 53 bits. The [reference helper](../tools/entity.py) returns a PostgreSQL
+  NUMERIC cast or registers a SQLite decimal collation on the query connection.
+  For nullable values specify NULLS FIRST or NULLS LAST explicitly on both engines.
+  Add an ID tie-breaker for stable pagination.
 
 ## Create, patch and read
 
@@ -110,6 +133,12 @@ calendar values, exact decimals, lengths and nested documents before writing.
 - manyToMany uses a set of IDs. through names a generated table with primary key
   (source_id, target_id). Deleting either endpoint cascades to the corresponding pairs.
   To model quantity, order or price, use an explicit collection with two belongsTo fields.
+  Give it an independent ID, define deletion policies on each endpoint and store any historical
+  values on that row. Add a composite unique index only when the domain forbids repeated pairs.
+  Do not maintain a second generated set for the same relationship. Compare `dishes.modifierGroups`
+  and `orderItemModifiers` in the [restaurant model](../examples/v3/cabinets/restaurant-pim.entity.json).
+- Self references allow graphs. A foreign key alone cannot guarantee a tree. Validate acyclicity
+  for hierarchical relationships in the application, including during bulk imports.
 - Indexes list logical field names in order. Use the underlying foreignKey for belongsTo.
   The database enforces uniqueness, allowing multiple NULLs. Reject JSON or manyToMany keys,
   repeated ordered column lists regardless of uniqueness, and a redundant index on a unique field.
@@ -131,6 +160,12 @@ dropField and type or idStrategy changes are reserved for v3.1 with explicit dat
 plans and will not break v3.0 compatibility. See [fingerprint and migration rules](changeset.md).
 
 ## Compatibility
+
+Models without the new constraints keep their existing DDL and fingerprint. An explicit
+bound or nested assertion participates in model identity. Consumers of older RC snapshots
+must upgrade their validators before accepting these keywords. Adding limits to an existing
+field requires a separately reviewed migration and data audit. ChangeSet v3.0 does not infer
+such a migration from a new snapshot.
 
 See [fingerprint and migration rules](changeset.md). Existing starter databases require explicit
 conversion of tag_ids, settings, UTC datetime values and legacy field descriptors. The

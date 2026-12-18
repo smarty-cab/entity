@@ -14,7 +14,9 @@ from contextlib import contextmanager
 from copy import deepcopy
 from pathlib import Path
 
+import cabinet_rules
 import changeset
+import test_cabinets
 import test_migrations
 from entity import (
     MODEL,
@@ -656,16 +658,44 @@ def flatten(value):
         yield value
 
 
+def cabinet_fields(app, cases, snapshot, adapters, tmp):
+    count = 0
+    for case in cases:
+        name, key = case["collection"], case["field"]
+        current = snapshot[name][0]
+        contract = cabinet_rules.write_contract(app, name, "patch")
+        out = Path(tmp) / "cabinet.write.json"
+        out.write_bytes(canonical(contract))
+        for valid, values in [(True, case["accept"]), (False, case["reject"])]:
+            for v in values:
+                patch = {key: v}
+                if valid:
+                    check(cabinet_rules.write(app, name, patch, current) == patch, patch)
+                else:
+                    reject(cabinet_rules.write, app, name, patch, current)
+                for cmd in adapters:
+                    run_adapter(cmd, canonical(patch), valid, schema=out)
+                count += 1
+    return count
+
+
 def cabinets(engines, adapters, interop, tmp):
     """Reference cabinet models: validation, DDL, bind with drift check, fingerprints and read codecs."""
     from catalog import table_names, verify
 
     files = sorted((ROOT / "examples/v3/cabinets").glob("*.entity.json"))
     check(len(files) == 5, "expected five reference cabinet models")
-    reads = 0
+    reads = fields = 0
+    cases = load(ROOT / "examples/v3/cabinets/field-cases.json")
     for path in files:
         app = load(path)
         validate(app)
+        check(app == cabinet_rules.project_currencies(app), "currency catalog drift " + path.name)
+        collections = {c["name"]: c for c in app["collections"]}
+        snapshot = {name: [sample_record(c, collections)] for name, c in collections.items()}
+        cabinet_rules.check_snapshot(app, snapshot)
+        test_cabinets.graph(app, snapshot, reject)
+        fields += cabinet_fields(app, cases.pop(app["name"]), snapshot, adapters, tmp)
         for engine in engines:
             ddl(app, engine)
             with database(app, engine) as db:
@@ -699,19 +729,20 @@ def cabinets(engines, adapters, interop, tmp):
                     "TypeScript fingerprint drift " + path.name,
                 )
         if adapters:
-            collections = {c["name"]: c for c in app["collections"]}
             for c in app["collections"]:
                 schema = compile_record(app, c["name"])
                 Schema.check_schema(schema)
                 out = Path(tmp) / (path.stem + "." + c["name"] + ".schema.json")
                 out.write_bytes(canonical(schema))
-                row = sample_record(c, collections)
+                row = snapshot[c["name"]][0]
                 check(record(app, c["name"], row, "read") == row, (path.name, c["name"]))
                 Schema(schema).validate(row)
                 for cmd in adapters:
                     run_adapter(cmd, canonical(row), True, schema=out)
                     run_adapter(cmd, canonical({**row, "unexpectedKey": 1}), False, schema=out)
                 reads += 1
+    check(not cases, "untested cabinet cases")
+    print("OK", fields, "cabinet field vectors,", len(adapters), "external codecs")
     print(
         "OK 5 reference cabinet models, validation, DDL, bind and drift check on",
         ", ".join(engines) + ("; Python / TypeScript fingerprints" if interop else ""),
@@ -745,7 +776,15 @@ def sample_record(c, collections):
     for f in c["fields"]:
         t = f["type"]
         key = f.get("foreignKey", f["name"])
-        if t == "manyToMany":
+        if t == "belongsTo" and (f["target"] == c["name"] or (c["name"] == "menuItems" and f.get("nullable"))):
+            row[key] = None
+        elif f["name"] == "href" or f.get("format") == "url":
+            row[key] = "https://example.org/"
+        elif f.get("format") == "email":
+            row[key] = "a@example.org"
+        elif f.get("format") == "color":
+            row[key] = "#345678"
+        elif t == "manyToMany":
             row[f["name"]] = [ident(f["target"])]
         elif t == "belongsTo":
             row[key] = ident(f["target"])
@@ -814,20 +853,23 @@ if __name__ == "__main__":
     models()
     cli_cases()
     semantics(args.interop)
+    test_cabinets.bounds(args.interop, reject)
     with tempfile.TemporaryDirectory() as tmp:
         adapters = build(tmp) if args.interop else []
-        generic_tests(tmp, adapters + [[path.resolve()] for path in args.generic_adapter])
-        write_tests(tmp, adapters + [[path.resolve()] for path in args.generic_adapter])
+        generic = adapters + [[path.resolve()] for path in args.generic_adapter]
+        generic_tests(tmp, generic)
+        write_tests(tmp, generic)
         adapters.extend([[path.resolve()] for path in args.adapter])
         cabinets(
             ["sqlite", "postgres"] if args.postgres else ["sqlite"],
-            adapters if args.interop or args.generic_adapter else [],
+            generic,
             args.interop,
             tmp,
         )
         wire_tests(adapters)
         for engine in ["sqlite", "postgres"] if args.postgres else ["sqlite"]:
             constraints(engine)
+            test_cabinets.sql(database, engine, conflict, reject)
             check_changes(engine)
             test_migrations.run(database, engine, reject)
             exchange(engine, adapters)

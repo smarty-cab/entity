@@ -5,6 +5,7 @@ const asset = (name: string) =>
   JSON.parse(readFileSync(new URL("../v3/" + name, import.meta.url), "utf8"));
 const ajv = new Ajv2020({ strict: false, ownProperties: true, useDefaults: false });
 const shape = ajv.compile(asset("application.schema.json"));
+const limits = asset("json-constraints.json");
 const registry = asset("field-types.json");
 function requireValid(ok: unknown) {
   if (!ok) throw new Error("Invalid Entity model");
@@ -28,21 +29,39 @@ const allowed = new Set([
   "maxLength",
   "minItems",
   "maxItems",
+  "minimum",
+  "maximum",
+  "pattern",
+  "format",
 ]);
 function inline(s: any) {
   requireValid(
     s && typeof s === "object" && !Array.isArray(s) && Object.keys(s).every((k) => allowed.has(k)),
   );
   if ("additionalProperties" in s) requireValid(typeof s.additionalProperties === "boolean");
+  if ("minimum" in s || "maximum" in s)
+    requireValid(s.type === "integer" && (s.minimum ?? -Infinity) <= (s.maximum ?? Infinity));
+  if ("pattern" in s || "format" in s) {
+    requireValid(s.type === "string" && !("pattern" in s && "format" in s));
+    if ("pattern" in s) requireValid(limits.patterns.includes(s.pattern));
+    else {
+      requireValid(Object.hasOwn(limits.formats, s.format));
+      s.pattern = limits.formats[s.format];
+      delete s.format;
+    }
+    s.not = { pattern: "[\\r\\n]" };
+  }
   if ("items" in s) inline(s.items);
   for (const child of Object.values(s.properties ?? {})) inline(child);
+  return s;
 }
 
 function checkDefault(f: any, v: any) {
   if (v === null) return requireValid(f.nullable);
   if (f.type === "json") return requireValid(ajv.validate(f.schema ?? {}, v));
   if (f.type === "boolean") return requireValid(typeof v === "boolean");
-  if (["integer", "money"].includes(f.type)) return requireValid(Number.isSafeInteger(v));
+  if (["integer", "money"].includes(f.type))
+    return requireValid(Number.isSafeInteger(v) && (f.minimum ?? -Infinity) <= v && v <= (f.maximum ?? Infinity));
   requireValid(typeof v === "string" && !v.includes("\0"));
   if (f.type === "enum") return requireValid(f.options.some((o: any) => o.value === v));
   if (f.type === "decimal") {
@@ -104,11 +123,13 @@ export function validate(app: any) {
         requireValid(f.type !== "json");
         indices.add(f.name);
       }
+      requireValid((f.minimum ?? -Infinity) <= (f.maximum ?? Infinity));
       if (f.schema) {
-        inline(f.schema);
         requireValid(ajv.validateSchema(f.schema));
-      }
-      if ("default" in f) checkDefault(f, f.default);
+        // Lower assertions on a copy so the original schema is fingerprinted.
+        const schema = inline(structuredClone(f.schema));
+        if ("default" in f) checkDefault({ ...f, schema }, f.default);
+      } else if ("default" in f) checkDefault(f, f.default);
     }
     for (const idx of c.indexes ?? []) {
       const key = idx.fields.join(",");

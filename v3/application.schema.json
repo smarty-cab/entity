@@ -72,6 +72,13 @@
           }}
         },
         {
+          "if": {"properties": {"type": {"enum": ["integer", "money"]}}},
+          "then": {"properties": {
+            "minimum": {"type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991},
+            "maximum": {"type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991}
+          }}
+        },
+        {
           "if": {"properties": {"type": {"const": "money"}}},
           "then": {
             "oneOf": [{"required": ["currency"]}, {"required": ["currencyField"]}],

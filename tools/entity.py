@@ -5,6 +5,7 @@ import datetime
 import hashlib
 import json
 import re
+from decimal import Decimal
 from pathlib import Path
 
 from jsonschema import Draft202012Validator as Schema
@@ -74,6 +75,7 @@ def digest(obj):
 
 
 REGISTRY = load(ROOT / "v3/field-types.json")
+JSON_LIMITS = load(ROOT / "v3/json-constraints.json")
 MODEL = Schema(load(ROOT / "v3/application.schema.json"))
 
 
@@ -104,14 +106,48 @@ def subschema(s):
         "maxItems",
         "minLength",
         "maxLength",
+        "minimum",
+        "maximum",
+        "pattern",
+        "format",
     }
     check(isinstance(s, dict) and set(s) <= allowed, "unsupported JSON schema keyword")
+    if "minimum" in s or "maximum" in s:
+        check(s.get("type") == "integer", "JSON bounds require integer")
+        check(all(type(s[k]) is int for k in ("minimum", "maximum") if k in s), "invalid JSON bound")
+        check(s.get("minimum", -MAX) <= s.get("maximum", MAX), "inverted JSON bounds")
+    if "pattern" in s or "format" in s:
+        check(s.get("type") == "string", "JSON string constraint requires string")
+        check("pattern" not in s or "format" not in s, "choose one JSON string constraint")
+        if "pattern" in s:
+            check(s["pattern"] in JSON_LIMITS["patterns"], "unsupported JSON pattern")
+        else:
+            check(
+                isinstance(s["format"], str) and s["format"] in JSON_LIMITS["formats"],
+                "unsupported JSON format",
+            )
+    check(isinstance(s.get("properties", {}), dict), "invalid JSON properties")
     for child in s.get("properties", {}).values():
         subschema(child)
     if "items" in s:
         subschema(s["items"])
     if "additionalProperties" in s:
         check(type(s["additionalProperties"]) is bool, "expected boolean additionalProperties")
+
+
+def json_contract(s):
+    """Lower format assertions to portable checks. Do not rewrite enum data or property names."""
+    out = dict(s)
+    if "items" in s:
+        out["items"] = json_contract(s["items"])
+    if "properties" in s:
+        out["properties"] = {k: json_contract(v) for k, v in s["properties"].items()}
+    if "format" in s:
+        out["pattern"] = JSON_LIMITS["formats"][out.pop("format")]
+    if "pattern" in out:
+        # Some engines allow a final newline before the $ anchor.
+        out["not"] = {"pattern": r"[\r\n]"}
+    return out
 
 
 def value(f, v):
@@ -122,7 +158,7 @@ def value(f, v):
         check(f.get("nullable"), "unexpected null")
         return None
     if t == "json":
-        Schema(f.get("schema", {})).validate(v)
+        Schema(json_contract(f.get("schema", {}))).validate(v)
         return canonical(v).decode("utf-8")
     if t == "ulid":
         check(isinstance(v, str) and re.fullmatch("[0-7][0-9A-HJKMNP-TV-Z]{25}", v), "invalid ULID")
@@ -132,6 +168,7 @@ def value(f, v):
         return int(v)
     if t in ("integer", "money"):
         check(type(v) is int and abs(v) <= MAX, "expected safe integer")
+        check(f.get("minimum", -MAX) <= v <= f.get("maximum", MAX), "integer outside bounds")
         return v
     check(isinstance(v, str) and "\0" not in v, "expected text")
     if t == "enum":
@@ -198,6 +235,8 @@ def validate(app):
                 )
             if "currency" in f:
                 check(re.fullmatch("[A-Z]{3}", f["currency"]), "invalid currency")
+            if t in ("integer", "money"):
+                check(f.get("minimum", -MAX) <= f.get("maximum", MAX), "inverted bounds")
             if t == "decimal":
                 check(f["scale"] <= f["precision"], "scale exceeds precision")
             if "maxLength" in f:
@@ -205,11 +244,12 @@ def validate(app):
             if t == "json":
                 check(not f.get("unique"), "JSON uniqueness is not portable")
             if "schema" in f:
+                # Reject untrusted expressions before a meta-validator can compile them.
+                subschema(f["schema"])
                 try:
                     Schema.check_schema(f["schema"])
                 except SchemaError as e:
                     raise ValueError(f"invalid schema for {c['name']}.{f['name']}: {e.message}") from e
-                subschema(f["schema"])
             if "default" in f:
                 value(f, f["default"])
         indexed = {(f["name"],) for f in c["fields"] if f.get("unique")}
@@ -319,6 +359,23 @@ def column(f):
     return snake(f.get("foreignKey", f["name"]))
 
 
+def decimal_order(db, field, engine):
+    """Exact SQL sort expression for a validated decimal field. Append ASC/DESC as needed."""
+    check(field["type"] == "decimal", "expected decimal field")
+    reserve(set(), field["name"])
+    key = '"' + snake(field["name"]) + '"'
+    if engine == "postgres":
+        return f"CAST({key} AS NUMERIC)"
+    check(engine == "sqlite", "unsupported engine")
+
+    def compare(a, b):
+        left, right = Decimal(a), Decimal(b)
+        return (left > right) - (left < right)
+
+    db.create_collation("entity_decimal", compare)
+    return f"{key} COLLATE entity_decimal"
+
+
 def literal(v):
     if v is None:
         return "NULL"
@@ -391,7 +448,10 @@ def projection(app, engine):
             if t == "boolean":
                 col += f" CHECK ({key} IN (0,1))"
             if t in ("integer", "money"):
-                col += f" CHECK ({key} BETWEEN -{MAX} AND {MAX})"
+                low, high = f.get("minimum", -MAX), f.get("maximum", MAX)
+                col += f" CHECK ({key} BETWEEN {low} AND {high})"
+                if not pg and ("minimum" in f or "maximum" in f):
+                    col += f" CHECK ({key} IS NULL OR typeof({key}) = 'integer')"
             if t == "enum":
                 opts = ", ".join(
                     literal(o["value"]) for o in sorted(f["options"], key=lambda o: o["value"])

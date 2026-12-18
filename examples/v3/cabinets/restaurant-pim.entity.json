@@ -61,13 +61,17 @@
               ],
               "properties": {
                 "day": {
-                  "type": "integer"
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 7
                 },
                 "opens": {
-                  "type": "string"
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
                 },
                 "closes": {
-                  "type": "string"
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
                 },
                 "closed": {
                   "type": "boolean"
@@ -234,7 +238,8 @@
                 "type": "boolean"
               },
               "calories": {
-                "type": "integer"
+                "type": "integer",
+                "minimum": 0
               }
             }
           }
@@ -273,12 +278,14 @@
         {
           "name": "minSelect",
           "type": "integer",
-          "default": 0
+          "default": 0,
+          "minimum": 0
         },
         {
           "name": "maxSelect",
           "type": "integer",
-          "default": 1
+          "default": 1,
+          "minimum": 0
         }
       ]
     },
@@ -461,7 +468,8 @@
         {
           "name": "seats",
           "type": "integer",
-          "default": 2
+          "default": 2,
+          "minimum": 1
         },
         {
           "name": "zone",
@@ -509,7 +517,8 @@
         {
           "name": "partySize",
           "type": "integer",
-          "default": 2
+          "default": 2,
+          "minimum": 1
         },
         {
           "name": "startsAt",
@@ -518,7 +527,8 @@
         {
           "name": "durationMinutes",
           "type": "integer",
-          "default": 120
+          "default": 120,
+          "minimum": 1
         },
         {
           "name": "status",
@@ -685,7 +695,8 @@
         {
           "name": "quantity",
           "type": "integer",
-          "default": 1
+          "default": 1,
+          "minimum": 1
         },
         {
           "name": "currency",

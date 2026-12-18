@@ -248,7 +248,9 @@
         {
           "name": "probability",
           "type": "integer",
-          "default": 0
+          "default": 0,
+          "minimum": 0,
+          "maximum": 100
         },
         {
           "name": "outcome",
@@ -505,6 +507,13 @@
           "target": "contacts",
           "onDelete": "setNull",
           "nullable": true
+        },
+        {
+          "name": "pipeline",
+          "type": "belongsTo",
+          "foreignKey": "pipelineId",
+          "target": "pipelines",
+          "onDelete": "restrict"
         },
         {
           "name": "stage",

@@ -1,0 +1,28 @@
+{
+  "starterCms": [
+    {"collection":"products","field":"priceMinor","accept":[0,9007199254740991],"reject":[-1]},
+    {"collection":"menuItems","field":"href","accept":["/","/blog?a=3","https://site.test/about"],"reject":["javascript:alert(1)","JaVaScRiPt:x","//evil.test","/\\evil.test","data:text/html,x"," https://example.org","/\nx"]},
+    {"collection":"leads","field":"email","accept":["dev+test@example.org"],"reject":["test@","a@b.c\n"]},
+    {"collection":"orderItems","field":"quantity","accept":[1],"reject":[0,-3]}
+  ],
+  "modularCrm": [
+    {"collection":"pipelineStages","field":"probability","accept":[0,100],"reject":[-1,101]}
+  ],
+  "linktreeInvites": [
+    {"collection":"profiles","field":"slug","accept":["hello-42"],"reject":["Not A Slug","x--y","hello\n"]},
+    {"collection":"profiles","field":"accentColor","accept":["#abC","#0033ff",null],"reject":["red","#xyz"]},
+    {"collection":"profiles","field":"social","accept":[[{"network":"site","url":"https://site.test"}]],"reject":[[{"network":"site","url":"javascript:alert(1)"}]]},
+    {"collection":"links","field":"href","accept":["https://example.org","http://localhost:8080/"],"reject":["javascript:alert(1)","/about","https://site.test\n"]},
+    {"collection":"platformSettings","field":"reservedSlugs","accept":[["admin","sign-in"]],"reject":[["a\n"],["Bad Slug"]]}
+  ],
+  "restaurantPim": [
+    {"collection":"ingredients","field":"stock","accept":["0.000","2.500"],"reject":["-5.000"]},
+    {"collection":"recipeItems","field":"quantity","accept":["0.001"],"reject":["-1.000","0.000"]},
+    {"collection":"orderItems","field":"quantity","accept":[1],"reject":[-3]},
+    {"collection":"venueSettings","field":"openingHours","accept":[[{"day":1,"opens":"00:00","closes":"23:59"},{"day":7,"opens":"09:30","closes":"18:00"}]],"reject":[[{"day":99,"opens":"12:00","closes":"18:00"}],[{"day":1,"opens":"24:00","closes":"18:00"}],[{"day":1,"opens":"00:00","closes":"18:60"}]]}
+  ],
+  "smarthomeHomelab": [
+    {"collection":"services","field":"ports","accept":[[{"port":1,"hostPort":65535,"hostIp":"127.0.0.1"},{"port":443,"hostIp":"255.255.255.255"}]],"reject":[[{"port":0}],[{"port":65536}],[{"port":80,"hostPort":-1}],[{"port":80,"hostIp":"001.2.3.4"}],[{"port":80,"hostIp":"127.0.0.1\n"}],[{"port":80,"hostIp":"256.1.1.1"}]]},
+    {"collection":"automations","field":"triggers","accept":[[{"kind":"schedule","days":[1,7],"at":"08:15"}]],"reject":[[{"kind":"schedule","days":[0]}],[{"kind":"schedule","at":"25:99"}]]}
+  ]
+}

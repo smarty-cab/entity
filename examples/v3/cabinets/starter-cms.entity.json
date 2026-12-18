@@ -111,17 +111,20 @@
         {
           "name": "sizeBytes",
           "type": "integer",
-          "default": 0
+          "default": 0,
+          "minimum": 0
         },
         {
           "name": "width",
           "type": "integer",
-          "nullable": true
+          "nullable": true,
+          "minimum": 1
         },
         {
           "name": "height",
           "type": "integer",
-          "nullable": true
+          "nullable": true,
+          "minimum": 1
         }
       ],
       "indexes": [
@@ -499,7 +502,7 @@
           "type": "belongsTo",
           "foreignKey": "pageId",
           "target": "pages",
-          "onDelete": "setNull",
+          "onDelete": "restrict",
           "nullable": true
         },
         {
@@ -507,7 +510,7 @@
           "type": "belongsTo",
           "foreignKey": "postId",
           "target": "posts",
-          "onDelete": "setNull",
+          "onDelete": "restrict",
           "nullable": true
         },
         {
@@ -515,7 +518,7 @@
           "type": "belongsTo",
           "foreignKey": "categoryId",
           "target": "categories",
-          "onDelete": "setNull",
+          "onDelete": "restrict",
           "nullable": true
         },
         {
@@ -704,7 +707,8 @@
         {
           "name": "priceMinor",
           "type": "money",
-          "currencyField": "currency"
+          "currencyField": "currency",
+          "minimum": 0
         },
         {
           "name": "compareAtMinor",
@@ -715,7 +719,8 @@
         {
           "name": "stock",
           "type": "integer",
-          "default": 0
+          "default": 0,
+          "minimum": 0
         },
         {
           "name": "weightKg",
@@ -936,7 +941,8 @@
         {
           "name": "quantity",
           "type": "integer",
-          "default": 1
+          "default": 1,
+          "minimum": 1
         },
         {
           "name": "currency",
