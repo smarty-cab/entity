@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "name": "menu",
+  "dataSource": {
+    "name": "main",
+    "driver": "sqlite"
+  },
+  "collections": [
+    {
+      "name": "dishes",
+      "title": "Блюда",
+      "fields": [
+        {
+          "name": "title",
+          "title": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "bestBefore",
+          "title": "Годен до",
+          "type": "date"
+        },
+        {
+          "name": "vegan",
+          "title": "Веганское",
+          "type": "boolean",
+          "required": true
+        }
+      ]
+    }
+  ]
+}

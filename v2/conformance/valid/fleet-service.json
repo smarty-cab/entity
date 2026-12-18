@@ -1,0 +1,52 @@
+{
+  "$schema": "urn:smarty-cab:entity:2",
+  "version": 2,
+  "name": "fleet",
+  "dataSource": {
+    "name": "main",
+    "driver": "sqlite"
+  },
+  "collections": [
+    {
+      "name": "vehicles",
+      "title": "Машины",
+      "fields": [
+        {
+          "name": "plate",
+          "title": "plate",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "serviceDue",
+          "title": "ТО",
+          "type": "date",
+          "required": true
+        },
+        {
+          "name": "active",
+          "title": "На линии",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "name": "trips",
+      "title": "Рейсы",
+      "fields": [
+        {
+          "name": "vehicle",
+          "title": "Машина",
+          "type": "belongsTo",
+          "target": "vehicles",
+          "foreignKey": "vehicleId"
+        },
+        {
+          "name": "day",
+          "title": "День",
+          "type": "date"
+        }
+      ]
+    }
+  ]
+}

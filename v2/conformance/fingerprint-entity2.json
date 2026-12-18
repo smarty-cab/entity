@@ -1,0 +1,395 @@
+{
+  "note": "ADR 0002, 168: Entity v2 normalizes and fingerprints by its own $schema URI: absent and explicit urn:smarty-cab:entity:2 are one model; a v2 binding written before 168 (explicit $schema hashed as is) is still read; the v1 URI in a v2 model is another model. Two unrelated domains. Read by test/fingerprint.test.js and apps/server/binding_test.go.",
+  "models": {
+    "menu-dates-absent": {
+      "version": 2,
+      "name": "menu",
+      "dataSource": {
+        "name": "main",
+        "driver": "sqlite"
+      },
+      "collections": [
+        {
+          "name": "dishes",
+          "title": "Блюда",
+          "fields": [
+            {
+              "name": "title",
+              "title": "title",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "bestBefore",
+              "title": "Годен до",
+              "type": "date"
+            },
+            {
+              "name": "vegan",
+              "title": "Веганское",
+              "type": "boolean",
+              "required": true
+            }
+          ]
+        }
+      ]
+    },
+    "menu-dates-explicit": {
+      "$schema": "urn:smarty-cab:entity:2",
+      "version": 2,
+      "name": "menu",
+      "dataSource": {
+        "name": "main",
+        "driver": "sqlite"
+      },
+      "collections": [
+        {
+          "name": "dishes",
+          "title": "Блюда",
+          "fields": [
+            {
+              "name": "title",
+              "title": "title",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "bestBefore",
+              "title": "Годен до",
+              "type": "date"
+            },
+            {
+              "name": "vegan",
+              "title": "Веганское",
+              "type": "boolean",
+              "required": true
+            }
+          ]
+        }
+      ]
+    },
+    "menu-dates-v1uri": {
+      "version": 2,
+      "name": "menu",
+      "dataSource": {
+        "name": "main",
+        "driver": "sqlite"
+      },
+      "collections": [
+        {
+          "name": "dishes",
+          "title": "Блюда",
+          "fields": [
+            {
+              "name": "title",
+              "title": "title",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "bestBefore",
+              "title": "Годен до",
+              "type": "date"
+            },
+            {
+              "name": "vegan",
+              "title": "Веганское",
+              "type": "boolean",
+              "required": true
+            }
+          ]
+        }
+      ],
+      "$schema": "https://raw.githubusercontent.com/smarty-cab/entity/main/v1/application.schema.json"
+    },
+    "fleet-service-absent": {
+      "version": 2,
+      "name": "fleet",
+      "dataSource": {
+        "name": "main",
+        "driver": "sqlite"
+      },
+      "collections": [
+        {
+          "name": "vehicles",
+          "title": "Машины",
+          "fields": [
+            {
+              "name": "plate",
+              "title": "plate",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "serviceDue",
+              "title": "ТО",
+              "type": "date",
+              "required": true
+            },
+            {
+              "name": "active",
+              "title": "На линии",
+              "type": "boolean"
+            }
+          ]
+        },
+        {
+          "name": "trips",
+          "title": "Рейсы",
+          "fields": [
+            {
+              "name": "vehicle",
+              "title": "Машина",
+              "type": "belongsTo",
+              "target": "vehicles",
+              "foreignKey": "vehicleId"
+            },
+            {
+              "name": "day",
+              "title": "День",
+              "type": "date"
+            }
+          ]
+        }
+      ]
+    },
+    "fleet-service-explicit": {
+      "$schema": "urn:smarty-cab:entity:2",
+      "version": 2,
+      "name": "fleet",
+      "dataSource": {
+        "name": "main",
+        "driver": "sqlite"
+      },
+      "collections": [
+        {
+          "name": "vehicles",
+          "title": "Машины",
+          "fields": [
+            {
+              "name": "plate",
+              "title": "plate",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "serviceDue",
+              "title": "ТО",
+              "type": "date",
+              "required": true
+            },
+            {
+              "name": "active",
+              "title": "На линии",
+              "type": "boolean"
+            }
+          ]
+        },
+        {
+          "name": "trips",
+          "title": "Рейсы",
+          "fields": [
+            {
+              "name": "vehicle",
+              "title": "Машина",
+              "type": "belongsTo",
+              "target": "vehicles",
+              "foreignKey": "vehicleId"
+            },
+            {
+              "name": "day",
+              "title": "День",
+              "type": "date"
+            }
+          ]
+        }
+      ]
+    },
+    "fleet-service-v1uri": {
+      "version": 2,
+      "name": "fleet",
+      "dataSource": {
+        "name": "main",
+        "driver": "sqlite"
+      },
+      "collections": [
+        {
+          "name": "vehicles",
+          "title": "Машины",
+          "fields": [
+            {
+              "name": "plate",
+              "title": "plate",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "serviceDue",
+              "title": "ТО",
+              "type": "date",
+              "required": true
+            },
+            {
+              "name": "active",
+              "title": "На линии",
+              "type": "boolean"
+            }
+          ]
+        },
+        {
+          "name": "trips",
+          "title": "Рейсы",
+          "fields": [
+            {
+              "name": "vehicle",
+              "title": "Машина",
+              "type": "belongsTo",
+              "target": "vehicles",
+              "foreignKey": "vehicleId"
+            },
+            {
+              "name": "day",
+              "title": "День",
+              "type": "date"
+            }
+          ]
+        }
+      ],
+      "$schema": "https://raw.githubusercontent.com/smarty-cab/entity/main/v1/application.schema.json"
+    }
+  },
+  "fingerprints": [
+    {
+      "model": "menu-dates-absent",
+      "algorithm": 1,
+      "hex": "2885c252fa4ef6eed006105d2c204337cbcf361a1dda37cd87ad778044d78eb4"
+    },
+    {
+      "model": "menu-dates-absent",
+      "algorithm": 2,
+      "hex": "2885c252fa4ef6eed006105d2c204337cbcf361a1dda37cd87ad778044d78eb4"
+    },
+    {
+      "model": "menu-dates-explicit",
+      "algorithm": 1,
+      "hex": "d346486e6dc37216f1670801ffe582c29a600677d39ec268f2617cc71b7847c8"
+    },
+    {
+      "model": "menu-dates-explicit",
+      "algorithm": 2,
+      "hex": "2885c252fa4ef6eed006105d2c204337cbcf361a1dda37cd87ad778044d78eb4"
+    },
+    {
+      "model": "menu-dates-v1uri",
+      "algorithm": 1,
+      "hex": "847b2433824446e472babadf7cb683caaa53c2aea50e8972c65bb68f2965a7b2"
+    },
+    {
+      "model": "menu-dates-v1uri",
+      "algorithm": 2,
+      "hex": "847b2433824446e472babadf7cb683caaa53c2aea50e8972c65bb68f2965a7b2"
+    },
+    {
+      "model": "fleet-service-absent",
+      "algorithm": 1,
+      "hex": "9428f8015b40f7412f04677dfa295eb1b1d79c4c2962ac3e4652fba7ee443398"
+    },
+    {
+      "model": "fleet-service-absent",
+      "algorithm": 2,
+      "hex": "9428f8015b40f7412f04677dfa295eb1b1d79c4c2962ac3e4652fba7ee443398"
+    },
+    {
+      "model": "fleet-service-explicit",
+      "algorithm": 1,
+      "hex": "41e780c613f55ccbf90073f9f724178878a7b1c054aab9aed7b72c9a34535f3a"
+    },
+    {
+      "model": "fleet-service-explicit",
+      "algorithm": 2,
+      "hex": "9428f8015b40f7412f04677dfa295eb1b1d79c4c2962ac3e4652fba7ee443398"
+    },
+    {
+      "model": "fleet-service-v1uri",
+      "algorithm": 1,
+      "hex": "5b9a2d011ed98e07fdda9327eea60408184ad1d0440e3bde4469d4af5a39794b"
+    },
+    {
+      "model": "fleet-service-v1uri",
+      "algorithm": 2,
+      "hex": "5b9a2d011ed98e07fdda9327eea60408184ad1d0440e3bde4469d4af5a39794b"
+    }
+  ],
+  "matches": [
+    {
+      "saved": "2:2885c252fa4ef6eed006105d2c204337cbcf361a1dda37cd87ad778044d78eb4",
+      "model": "menu-dates-explicit",
+      "match": true
+    },
+    {
+      "saved": "2:2885c252fa4ef6eed006105d2c204337cbcf361a1dda37cd87ad778044d78eb4",
+      "model": "menu-dates-absent",
+      "match": true
+    },
+    {
+      "saved": "2:d346486e6dc37216f1670801ffe582c29a600677d39ec268f2617cc71b7847c8",
+      "model": "menu-dates-absent",
+      "match": true
+    },
+    {
+      "saved": "2:d346486e6dc37216f1670801ffe582c29a600677d39ec268f2617cc71b7847c8",
+      "model": "menu-dates-explicit",
+      "match": true
+    },
+    {
+      "saved": "d346486e6dc37216f1670801ffe582c29a600677d39ec268f2617cc71b7847c8",
+      "model": "menu-dates-absent",
+      "match": true
+    },
+    {
+      "saved": "2:2885c252fa4ef6eed006105d2c204337cbcf361a1dda37cd87ad778044d78eb4",
+      "model": "fleet-service-absent",
+      "match": false
+    },
+    {
+      "saved": "2:2885c252fa4ef6eed006105d2c204337cbcf361a1dda37cd87ad778044d78eb4",
+      "model": "menu-dates-v1uri",
+      "match": false
+    },
+    {
+      "saved": "2:9428f8015b40f7412f04677dfa295eb1b1d79c4c2962ac3e4652fba7ee443398",
+      "model": "fleet-service-explicit",
+      "match": true
+    },
+    {
+      "saved": "2:9428f8015b40f7412f04677dfa295eb1b1d79c4c2962ac3e4652fba7ee443398",
+      "model": "fleet-service-absent",
+      "match": true
+    },
+    {
+      "saved": "2:41e780c613f55ccbf90073f9f724178878a7b1c054aab9aed7b72c9a34535f3a",
+      "model": "fleet-service-absent",
+      "match": true
+    },
+    {
+      "saved": "2:41e780c613f55ccbf90073f9f724178878a7b1c054aab9aed7b72c9a34535f3a",
+      "model": "fleet-service-explicit",
+      "match": true
+    },
+    {
+      "saved": "41e780c613f55ccbf90073f9f724178878a7b1c054aab9aed7b72c9a34535f3a",
+      "model": "fleet-service-absent",
+      "match": true
+    },
+    {
+      "saved": "2:9428f8015b40f7412f04677dfa295eb1b1d79c4c2962ac3e4652fba7ee443398",
+      "model": "menu-dates-absent",
+      "match": false
+    },
+    {
+      "saved": "2:9428f8015b40f7412f04677dfa295eb1b1d79c4c2962ac3e4652fba7ee443398",
+      "model": "fleet-service-v1uri",
+      "match": false
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "version": 2,
+  "name": "notes",
+  "dataSource": {
+    "name": "main",
+    "driver": "sqlite"
+  },
+  "collections": [
+    {
+      "name": "notes",
+      "title": "Заметки",
+      "fields": [
+        {
+          "name": "title",
+          "title": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "price",
+          "title": "Цена",
+          "type": "decimal",
+          "precision": 9,
+          "scale": 2
+        }
+      ]
+    }
+  ]
+}

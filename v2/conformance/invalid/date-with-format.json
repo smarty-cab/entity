@@ -1,0 +1,22 @@
+{
+  "version": 2,
+  "name": "menu",
+  "dataSource": {
+    "name": "main",
+    "driver": "sqlite"
+  },
+  "collections": [
+    {
+      "name": "x",
+      "title": "x",
+      "fields": [
+        {
+          "name": "at",
+          "title": "at",
+          "type": "date",
+          "format": "YYYY"
+        }
+      ]
+    }
+  ]
+}
