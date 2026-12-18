@@ -1,5 +1,5 @@
 {
-  "$schema": "urn:smarty-cab:entity:3:draft",
+  "$schema": "urn:smarty-cab:entity:3",
   "version": 3,
   "name": "sales",
   "collections": [

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:smarty-cab:changeset:3:draft",
+  "$id": "urn:smarty-cab:changeset:3",
   "type": "object",
   "additionalProperties": false,
   "required": ["version","fromFingerprint","toFingerprint","baseRevision","idempotencyKey","operations"],

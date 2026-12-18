@@ -214,4 +214,34 @@ def run(database, engine, reject):
                 == (1,),
                 "missing FK",
             )
+    if engine == "postgres":
+        rule = "CREATE RULE no_cascade AS ON DELETE TO posts DO INSTEAD NOTHING"
+        with database(cms, engine) as db:
+            db.execute(rule)
+            try:
+                changeset.bind(db, cms)
+            except ValueError as e:
+                check("schema drift" in str(e), e)
+            else:
+                raise AssertionError("bind accepted a PostgreSQL rule")
+        with database(cms, engine) as db:
+            changeset.bind(db, cms)
+            db.execute(rule)
+            _, extra = request(
+                cms,
+                0,
+                "rule",
+                {
+                    "operation": "addField",
+                    "collection": "posts",
+                    "field": {"name": "note", "type": "text", "nullable": True},
+                },
+            )
+            try:
+                changeset.apply(db, extra)
+            except ValueError as e:
+                check("schema drift" in str(e), e)
+            else:
+                raise AssertionError("apply accepted a PostgreSQL rule")
+            check(db.execute("SELECT revision FROM _entity_state").fetchone() == (0,), "rule moved state")
     print("OK", engine, "drift, transaction ownership, metadata, cycles and historical replay")

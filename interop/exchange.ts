@@ -37,8 +37,38 @@ function form(v: any): v is Form {
 
 const input = readInput();
 const path = process.env.ENTITY_RECORD_SCHEMA;
+// Apply create defaults or collect patch values exactly as the reference record() does.
+function write(contract: any, wire: any): any {
+  if (
+    wire === null ||
+    typeof wire !== "object" ||
+    Array.isArray(wire) ||
+    !["create", "patch"].includes(contract.mode) ||
+    !Array.isArray(contract.fields)
+  )
+    process.exit(1);
+  const ajv = new Ajv2020({ strict: false, ownProperties: true });
+  const pending = new Set(Object.keys(wire));
+  const result: Record<string, unknown> = {};
+  for (const field of contract.fields) {
+    let v: unknown;
+    if (Object.hasOwn(wire, field.key)) {
+      v = wire[field.key];
+      pending.delete(field.key);
+    } else if (contract.mode === "patch") continue;
+    else if (field.fill === "default") v = field.default;
+    else process.exit(1);
+    if (!ajv.validate(field.schema, v)) process.exit(1);
+    Object.defineProperty(result, field.key, { value: v, enumerable: true, writable: true, configurable: true });
+  }
+  if (pending.size) process.exit(1);
+  return result;
+}
+
+let output: unknown = input;
 if (path) {
   const schema = JSON.parse(readFileSync(path, "utf8"));
-  if (!new Ajv2020({ strict: false, ownProperties: true }).validate(schema, input)) process.exit(1);
+  if (schema !== null && typeof schema === "object" && "mode" in schema) output = write(schema, input);
+  else if (!new Ajv2020({ strict: false, ownProperties: true }).validate(schema, input)) process.exit(1);
 } else if (!form(input)) process.exit(1);
-console.log(JSON.stringify(input));
+console.log(JSON.stringify(output));

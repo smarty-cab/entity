@@ -39,6 +39,68 @@
       }
     ]
   },
-  "canonical": "{\"collections\":[{\"fields\":[{\"name\":\"state\",\"options\":[{\"value\":\"draft\"}],\"type\":\"enum\"},{\"default\":{\"label\":\"🌍\",\"required\":false,\"title\":\"🌿\",\"\":\"z\",\"𐀀\":\"a\"},\"name\":\"data\",\"schema\":{\"properties\":{\"title\":{\"type\":\"string\"}},\"type\":\"object\"},\"type\":\"json\"}],\"idStrategy\":\"integer\",\"name\":\"notes\"}],\"name\":\"notes\",\"version\":3}",
-  "fingerprint": "3:c0680d27bca9c2769d0c01a4f167e4e7d1539af4a63c6519302dbfa444710ddb"
+  "canonical": "{\"collections\":[{\"fields\":[{\"default\":{\"label\":\"🌍\",\"required\":false,\"title\":\"🌿\",\"\":\"z\",\"𐀀\":\"a\"},\"name\":\"data\",\"schema\":{\"properties\":{\"title\":{\"type\":\"string\"}},\"type\":\"object\"},\"type\":\"json\"},{\"name\":\"state\",\"options\":[{\"value\":\"draft\"}],\"type\":\"enum\"}],\"idStrategy\":\"integer\",\"name\":\"notes\"}],\"name\":\"notes\",\"version\":3}",
+  "fingerprint": "3:06577fdb2ca28399696f444614ce490ecf5d9cc36d0d8187fd1e918f2dd60e9d",
+  "permutations": [
+    {
+      "case": "reordered collections",
+      "model": "examples/v3/cms.json",
+      "order": [
+        "settings",
+        "comments",
+        "posts",
+        "tags",
+        "categories"
+      ],
+      "fingerprint": "3:754139fb7db3736c85f50b5b1eede4a3fca5d0cdcd455051490186cb64b535e4",
+      "same": true
+    },
+    {
+      "case": "reordered fields",
+      "model": "examples/v3/cms.json",
+      "fingerprint": "3:754139fb7db3736c85f50b5b1eede4a3fca5d0cdcd455051490186cb64b535e4",
+      "same": true,
+      "fields": {
+        "posts": [
+          "seo",
+          "publishedAt",
+          "featured",
+          "status",
+          "tags",
+          "category",
+          "coverImage",
+          "bodyMd",
+          "slug",
+          "title"
+        ]
+      }
+    },
+    {
+      "case": "reordered collections and fields",
+      "model": "examples/v3/cms.json",
+      "fingerprint": "3:754139fb7db3736c85f50b5b1eede4a3fca5d0cdcd455051490186cb64b535e4",
+      "same": true,
+      "order": [
+        "settings",
+        "comments",
+        "posts",
+        "tags",
+        "categories"
+      ],
+      "fields": {
+        "posts": [
+          "seo",
+          "publishedAt",
+          "featured",
+          "status",
+          "tags",
+          "category",
+          "coverImage",
+          "bodyMd",
+          "slug",
+          "title"
+        ]
+      }
+    }
+  ]
 }

@@ -55,6 +55,36 @@ impl<'de> Visitor<'de> for Reader {
     }
 }
 
+// Apply create defaults or collect patch values exactly as the reference record() does.
+fn write(contract: &Value, wire: &Value) -> Option<Value> {
+    let input = wire.as_object()?;
+    let mode = contract.get("mode")?.as_str()?;
+    if mode != "create" && mode != "patch" {
+        return None;
+    }
+    let mut pending: Vec<&String> = input.keys().collect();
+    let mut result = Map::new();
+    for field in contract.get("fields")?.as_array()? {
+        let key = field.get("key")?.as_str()?;
+        let value = if let Some(v) = input.get(key) {
+            pending.retain(|k| k.as_str() != key);
+            v.clone()
+        } else if mode == "patch" {
+            continue;
+        } else if field.get("fill").and_then(Value::as_str) == Some("default") {
+            field.get("default")?.clone()
+        } else {
+            return None;
+        };
+        let validator = jsonschema::validator_for(field.get("schema")?).ok()?;
+        if !validator.is_valid(&value) {
+            return None;
+        }
+        result.insert(key.to_string(), value);
+    }
+    pending.is_empty().then_some(Value::Object(result))
+}
+
 pub fn exchange(path: std::ffi::OsString) -> ExitCode {
     let Ok(Portable(record)) = serde_json::from_reader(io::stdin()) else {
         return ExitCode::FAILURE;
@@ -65,13 +95,21 @@ pub fn exchange(path: std::ffi::OsString) -> ExitCode {
     let Ok(schema) = schema else {
         return ExitCode::from(2);
     };
-    let Ok(validator) = jsonschema::validator_for(&schema) else {
-        return ExitCode::from(2);
+    let output = if schema.get("mode").is_some() {
+        match write(&schema, &record) {
+            Some(result) => result,
+            None => return ExitCode::FAILURE,
+        }
+    } else {
+        let Ok(validator) = jsonschema::validator_for(&schema) else {
+            return ExitCode::from(2);
+        };
+        if !validator.is_valid(&record) {
+            return ExitCode::FAILURE;
+        }
+        record
     };
-    if !validator.is_valid(&record) {
-        return ExitCode::FAILURE;
-    }
-    if serde_json::to_writer(io::stdout(), &record).is_err() {
+    if serde_json::to_writer(io::stdout(), &output).is_err() {
         return ExitCode::from(2);
     }
     ExitCode::SUCCESS

@@ -33,7 +33,7 @@ from entity import (
     value,
 )
 from entity import fingerprint as fingerprint_v3
-from record_schema import compile_record
+from record_schema import compile_record, compile_write
 
 V2 = ROOT / "v2/conformance"
 V3 = ROOT / "v3/conformance"
@@ -220,7 +220,7 @@ def constraints(engine):
     print("OK", engine, "constraints and version check")
 
 
-def run_adapter(cmd, raw, valid, phase="before", schema=None):
+def run_adapter(cmd, raw, valid, phase="before", schema=None, expected=None):
     env = {k: v for k, v in os.environ.items() if k not in ("ENTITY_TEST_DSN", "ENTITY_RECORD_SCHEMA")}
     env["ENTITY_EXCHANGE_PHASE"] = phase
     if schema:
@@ -238,7 +238,8 @@ def run_adapter(cmd, raw, valid, phase="before", schema=None):
         return
     check(proc.returncode == 0, proc.stderr)
     result = parse(proc.stdout)
-    check(canonical(result) == canonical(parse(raw)), f"wire drift: {cmd}")
+    want = parse(raw) if expected is None else expected
+    check(canonical(result) == canonical(want), f"wire drift: {cmd}: {result!r} != {want!r}")
     return result
 
 
@@ -510,8 +511,26 @@ def semantics(interop):
     check(fingerprint_v3(ordered) == fingerprint_v3(shuffled), "unordered declaration drift")
     posts["indexes"][0]["fields"].reverse()
     check(fingerprint_v3(ordered) != fingerprint_v3(shuffled), "lost compound index order")
+    permutations = []
+    for case in vector["permutations"]:
+        doc = load(ROOT / case["model"])
+        if "order" in case:
+            names = [c["name"] for c in doc["collections"]]
+            check(sorted(case["order"]) == sorted(names) and case["order"] != names, case)
+            doc["collections"].sort(key=lambda c: case["order"].index(c["name"]))
+        for name, order in case.get("fields", {}).items():
+            c = next(c for c in doc["collections"] if c["name"] == name)
+            check(
+                sorted(order) == sorted(f["name"] for f in c["fields"])
+                and order != [f["name"] for f in c["fields"]],
+                case,
+            )
+            c["fields"].sort(key=lambda f: order.index(f["name"]))
+        check(case["same"] and fingerprint_v3(doc) == case["fingerprint"], case)
+        check(fingerprint_v3(doc) == fingerprint_v3(load(ROOT / case["model"])), case)
+        permutations.append(doc)
     if interop:
-        for doc in [model, other, CMS, SALES, ordered, shuffled, MODEL3, load(V3 / "renamed.json")]:
+        for doc in [model, other, CMS, SALES, ordered, shuffled, MODEL3, load(V3 / "renamed.json"), *permutations]:
             output = subprocess.run(
                 ["node", ROOT / "interop/fingerprint.ts"],
                 input=canonical(doc),
@@ -596,6 +615,39 @@ def generic_tests(tmp, adapters):
     print("OK all 13 types, CMS/CRM/PIM closed read schemas,", len(adapters), "external codecs")
 
 
+def write_tests(tmp, adapters):
+    vectors = load(V3 / "writes.json")
+    models = {m: load(ROOT / "examples/v3" / (m + ".json")) for m in ("cms", "crm-pim")}
+    models.update(vectors["models"])
+    contracts = {}
+    modes = set()
+    for case in vectors["cases"]:
+        model, name, mode = models[case["model"]], case["collection"], case["mode"]
+        modes.add(mode)
+        key = (case["model"], name, mode)
+        if key not in contracts:
+            path = Path(tmp) / ("-".join(key) + ".write.json")
+            path.write_bytes(canonical(compile_write(model, name, mode)))
+            contracts[key] = path
+        raw = json.dumps(case["input"]).encode()
+        if case["valid"]:
+            expected = record(model, name, case["input"], mode)
+            check(expected == case["result"], case)
+        else:
+            expected = None
+            reject(record, model, name, case["input"], mode)
+        for cmd in adapters:
+            run_adapter(cmd, raw, case["valid"], schema=contracts[key], expected=expected)
+    check(modes == {"create", "patch"}, "missing write mode")
+    print(
+        "OK",
+        len(vectors["cases"]),
+        "create/patch vectors, defaults and explicit write results,",
+        len(adapters),
+        "external codecs",
+    )
+
+
 def flatten(value):
     if isinstance(value, (list, dict)):
         for item in value.values() if isinstance(value, dict) else value:
@@ -652,6 +704,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         adapters = build(tmp) if args.interop else []
         generic_tests(tmp, adapters + [[path.resolve()] for path in args.generic_adapter])
+        write_tests(tmp, adapters + [[path.resolve()] for path in args.generic_adapter])
         adapters.extend([[path.resolve()] for path in args.adapter])
         wire_tests(adapters)
         for engine in ["sqlite", "postgres"] if args.postgres else ["sqlite"]:

@@ -1,4 +1,4 @@
-"""Offline reference reader and SQL projection for the Entity v3 draft."""
+"""Offline reference reader and SQL projection for Entity v3."""
 
 import argparse
 import datetime
@@ -306,6 +306,8 @@ def normalized(app):
                     f.pop(key, None)
             for option in f.get("options", []):
                 option.pop("label", None)
+        c["fields"].sort(key=lambda f: f["name"])
+    doc["collections"].sort(key=lambda c: c["name"])
     return doc
 
 

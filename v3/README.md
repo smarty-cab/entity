@@ -1,6 +1,9 @@
-# Entity v3 · portable data model (draft)
+# Entity v3 · portable data model (Release Candidate)
 
-The draft identifier is `urn:smarty-cab:entity:3:draft`. Pin a revision and verify its checksums.
+The identifier is `urn:smarty-cab:entity:3`. Entity v3 is a Release Candidate (pre-freeze): the URI
+no longer carries `:draft`, but v3 is not frozen and not tagged `v3.0.0` until a final review.
+Earlier drafts used `urn:smarty-cab:entity:3:draft`; documents with that URI are rejected.
+Pin a revision and verify its checksums.
 A document is a current snapshot. Connections, change history, access policies, publication,
 forms, routes and public API projections are separate. A collection never grants public access.
 Compose modules first, then validate the complete model. No builder or service is required.
@@ -29,7 +32,7 @@ The integer grammar is `0|-?[1-9][0-9]*`. Negative zero is invalid. Range is −
 A number with a decimal point or exponent is invalid even when numerically integral.
 These rules cover models, changes, records and nested JSON, including untyped documents.
 Use strings for exact fractional values or larger numbers. This is a deliberate restriction of
-the portable draft. The [raw wire cases](conformance/wire.json) contain strings to pass verbatim.
+the portable contract. The [raw wire cases](conformance/wire.json) contain strings to pass verbatim.
 
 ## Loading a model
 
@@ -121,6 +124,11 @@ calendar values, exact decimals, lengths and nested documents before writing.
 for full records. It resolves target IDs and system fields and embeds the allowed JSON
 sub-schemas. Validate raw JSON first. Portable integer and duplicate-key restrictions apply
 even inside unconstrained json values. See [native adapter coverage](../interop/README.md).
+
+ChangeSet v3.0 changes models without destroying data: additive operations, explicit renames,
+safe relaxations and presentation metadata. Destructive operations such as dropCollection,
+dropField and type or idStrategy changes are reserved for v3.1 with explicit data-migration
+plans and will not break v3.0 compatibility. See [fingerprint and migration rules](changeset.md).
 
 ## Compatibility
 

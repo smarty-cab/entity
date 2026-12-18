@@ -1,0 +1,819 @@
+{
+  "models": {
+    "nullable-required": {
+      "$schema": "urn:smarty-cab:entity:3",
+      "version": 3,
+      "name": "notes",
+      "collections": [
+        {
+          "name": "notes",
+          "idStrategy": "integer",
+          "fields": [
+            {
+              "name": "note",
+              "type": "text",
+              "required": true,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "create",
+      "input": {
+        "title": "Hello",
+        "slug": "hello"
+      },
+      "valid": true,
+      "result": {
+        "title": "Hello",
+        "slug": "hello",
+        "bodyMd": "",
+        "coverImage": null,
+        "categoryId": null,
+        "tags": [],
+        "status": "draft",
+        "featured": false,
+        "publishedAt": null,
+        "seo": {}
+      }
+    },
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "create",
+      "input": {
+        "title": "Hello",
+        "slug": "hello",
+        "bodyMd": "",
+        "coverImage": null,
+        "categoryId": null,
+        "tags": [],
+        "status": "published",
+        "featured": true,
+        "publishedAt": null,
+        "seo": {}
+      },
+      "valid": true,
+      "result": {
+        "title": "Hello",
+        "slug": "hello",
+        "bodyMd": "",
+        "coverImage": null,
+        "categoryId": null,
+        "tags": [],
+        "status": "published",
+        "featured": true,
+        "publishedAt": null,
+        "seo": {}
+      }
+    },
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "create",
+      "input": {
+        "title": "Hello",
+        "slug": "hello",
+        "seo": null
+      },
+      "valid": false
+    },
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "create",
+      "input": {
+        "title": "Hello",
+        "slug": "hello",
+        "seo": {
+          "noIndex": false
+        }
+      },
+      "valid": true,
+      "result": {
+        "title": "Hello",
+        "slug": "hello",
+        "bodyMd": "",
+        "coverImage": null,
+        "categoryId": null,
+        "tags": [],
+        "status": "draft",
+        "featured": false,
+        "publishedAt": null,
+        "seo": {
+          "noIndex": false
+        }
+      }
+    },
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "create",
+      "input": {
+        "slug": "hello"
+      },
+      "valid": false
+    },
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "create",
+      "input": {
+        "title": null,
+        "slug": "hello"
+      },
+      "valid": false
+    },
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "create",
+      "input": {
+        "title": "",
+        "slug": "hello"
+      },
+      "valid": false
+    },
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "create",
+      "input": {
+        "title": "Hello",
+        "slug": "hello",
+        "status": null
+      },
+      "valid": false
+    },
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "create",
+      "input": {
+        "title": "Hello",
+        "slug": "hello",
+        "seo": {
+          "noindex": true
+        }
+      },
+      "valid": false
+    },
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "create",
+      "input": {
+        "title": "Hello",
+        "slug": "hello",
+        "category": null
+      },
+      "valid": false
+    },
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "create",
+      "input": {
+        "title": "Hello",
+        "slug": "hello",
+        "tags": [
+          "01M8Z2F326RMQZTZ6DK2JQADCG",
+          "01M8Z2F326RMQZTZ6DK2JQADCG"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "create",
+      "input": {
+        "id": "01M8Z2F326RMQZTZ6DK2JQADCG",
+        "title": "Hello",
+        "slug": "hello"
+      },
+      "valid": false
+    },
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "create",
+      "input": {
+        "version": 1,
+        "title": "Hello",
+        "slug": "hello"
+      },
+      "valid": false
+    },
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "create",
+      "input": {
+        "createdAt": "2024-02-29T12:00:00Z",
+        "title": "Hello",
+        "slug": "hello"
+      },
+      "valid": false
+    },
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "patch",
+      "input": {},
+      "valid": true,
+      "result": {}
+    },
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "patch",
+      "input": {
+        "categoryId": null,
+        "coverImage": null,
+        "publishedAt": null
+      },
+      "valid": true,
+      "result": {
+        "coverImage": null,
+        "categoryId": null,
+        "publishedAt": null
+      }
+    },
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "patch",
+      "input": {
+        "bodyMd": "",
+        "tags": []
+      },
+      "valid": true,
+      "result": {
+        "bodyMd": "",
+        "tags": []
+      }
+    },
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "patch",
+      "input": {
+        "title": null
+      },
+      "valid": false
+    },
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "patch",
+      "input": {
+        "status": null
+      },
+      "valid": false
+    },
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "patch",
+      "input": {
+        "seo": null
+      },
+      "valid": false
+    },
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "patch",
+      "input": {
+        "updatedAt": "2024-02-29T12:00:00Z"
+      },
+      "valid": false
+    },
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "patch",
+      "input": {
+        "version": 2
+      },
+      "valid": false
+    },
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "patch",
+      "input": {
+        "id": "01M8Z2F326RMQZTZ6DK2JQADCG"
+      },
+      "valid": false
+    },
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "patch",
+      "input": {
+        "category": null
+      },
+      "valid": false
+    },
+    {
+      "model": "cms",
+      "collection": "posts",
+      "mode": "patch",
+      "input": {
+        "publishedAt": "2024-02-29T12:00:00+00:00"
+      },
+      "valid": false
+    },
+    {
+      "model": "cms",
+      "collection": "comments",
+      "mode": "create",
+      "input": {
+        "postId": "01M8Z2F326RMQZTZ6DK2JQADCG",
+        "body": "Nice"
+      },
+      "valid": true,
+      "result": {
+        "postId": "01M8Z2F326RMQZTZ6DK2JQADCG",
+        "body": "Nice"
+      }
+    },
+    {
+      "model": "cms",
+      "collection": "comments",
+      "mode": "create",
+      "input": {
+        "postId": "01M8Z2F326RMQZTZ6DK2JQADCG"
+      },
+      "valid": false
+    },
+    {
+      "model": "cms",
+      "collection": "comments",
+      "mode": "create",
+      "input": {
+        "body": "Nice"
+      },
+      "valid": false
+    },
+    {
+      "model": "cms",
+      "collection": "comments",
+      "mode": "create",
+      "input": {
+        "postId": null,
+        "body": "Nice"
+      },
+      "valid": false
+    },
+    {
+      "model": "cms",
+      "collection": "comments",
+      "mode": "patch",
+      "input": {
+        "postId": null
+      },
+      "valid": false
+    },
+    {
+      "model": "cms",
+      "collection": "comments",
+      "mode": "patch",
+      "input": {
+        "body": ""
+      },
+      "valid": false
+    },
+    {
+      "model": "cms",
+      "collection": "settings",
+      "mode": "create",
+      "input": {
+        "siteName": "Site",
+        "homeUrl": "/"
+      },
+      "valid": true,
+      "result": {
+        "siteName": "Site",
+        "homeUrl": "/"
+      }
+    },
+    {
+      "model": "cms",
+      "collection": "settings",
+      "mode": "create",
+      "input": {
+        "siteName": "Site"
+      },
+      "valid": false
+    },
+    {
+      "model": "crm-pim",
+      "collection": "products",
+      "mode": "create",
+      "input": {
+        "sku": "a",
+        "name": "Lamp",
+        "currency": "EUR",
+        "priceMinor": -1250
+      },
+      "valid": true,
+      "result": {
+        "sku": "a",
+        "name": "Lamp",
+        "currency": "EUR",
+        "priceMinor": -1250,
+        "weightKg": null,
+        "availableFrom": null,
+        "attributes": {}
+      }
+    },
+    {
+      "model": "crm-pim",
+      "collection": "products",
+      "mode": "create",
+      "input": {
+        "sku": "a",
+        "name": "Lamp",
+        "currency": "JPY",
+        "priceMinor": 1,
+        "weightKg": null,
+        "availableFrom": null,
+        "attributes": {
+          "sample": [
+            null,
+            1
+          ]
+        }
+      },
+      "valid": true,
+      "result": {
+        "sku": "a",
+        "name": "Lamp",
+        "currency": "JPY",
+        "priceMinor": 1,
+        "weightKg": null,
+        "availableFrom": null,
+        "attributes": {
+          "sample": [
+            null,
+            1
+          ]
+        }
+      }
+    },
+    {
+      "model": "crm-pim",
+      "collection": "products",
+      "mode": "create",
+      "input": {
+        "sku": "a",
+        "name": "Lamp",
+        "priceMinor": 1
+      },
+      "valid": false
+    },
+    {
+      "model": "crm-pim",
+      "collection": "products",
+      "mode": "create",
+      "input": {
+        "sku": "a",
+        "name": "Lamp",
+        "currency": "USD",
+        "priceMinor": 1
+      },
+      "valid": false
+    },
+    {
+      "model": "crm-pim",
+      "collection": "products",
+      "mode": "create",
+      "input": {
+        "sku": "a",
+        "name": "Lamp",
+        "currency": "EUR",
+        "priceMinor": 1,
+        "weightKg": "0.50"
+      },
+      "valid": false
+    },
+    {
+      "model": "crm-pim",
+      "collection": "products",
+      "mode": "create",
+      "input": {
+        "sku": "a",
+        "name": "Lamp",
+        "currency": "EUR",
+        "priceMinor": 1,
+        "weightKg": "-0.000"
+      },
+      "valid": false
+    },
+    {
+      "model": "crm-pim",
+      "collection": "products",
+      "mode": "create",
+      "input": {
+        "sku": "a",
+        "name": "Lamp",
+        "currency": "EUR",
+        "priceMinor": 9007199254740991,
+        "availableFrom": "2000-02-29"
+      },
+      "valid": true,
+      "result": {
+        "sku": "a",
+        "name": "Lamp",
+        "currency": "EUR",
+        "priceMinor": 9007199254740991,
+        "weightKg": null,
+        "availableFrom": "2000-02-29",
+        "attributes": {}
+      }
+    },
+    {
+      "model": "crm-pim",
+      "collection": "products",
+      "mode": "create",
+      "input": {
+        "sku": "a",
+        "name": "Lamp",
+        "currency": "EUR",
+        "priceMinor": 1,
+        "availableFrom": "1900-02-29"
+      },
+      "valid": false
+    },
+    {
+      "model": "crm-pim",
+      "collection": "products",
+      "mode": "create",
+      "input": {
+        "sku": "a",
+        "name": "Lamp",
+        "currency": "EUR",
+        "priceMinor": 1,
+        "attributes": {
+          "n": 1
+        }
+      },
+      "valid": true,
+      "result": {
+        "sku": "a",
+        "name": "Lamp",
+        "currency": "EUR",
+        "priceMinor": 1,
+        "weightKg": null,
+        "availableFrom": null,
+        "attributes": {
+          "n": 1
+        }
+      }
+    },
+    {
+      "model": "crm-pim",
+      "collection": "products",
+      "mode": "patch",
+      "input": {
+        "weightKg": null,
+        "attributes": {}
+      },
+      "valid": true,
+      "result": {
+        "weightKg": null,
+        "attributes": {}
+      }
+    },
+    {
+      "model": "crm-pim",
+      "collection": "products",
+      "mode": "patch",
+      "input": {
+        "currency": null
+      },
+      "valid": false
+    },
+    {
+      "model": "crm-pim",
+      "collection": "products",
+      "mode": "patch",
+      "input": {
+        "priceMinor": "1250"
+      },
+      "valid": false
+    },
+    {
+      "model": "crm-pim",
+      "collection": "products",
+      "mode": "patch",
+      "input": {
+        "version": 1
+      },
+      "valid": false
+    },
+    {
+      "model": "crm-pim",
+      "collection": "deals",
+      "mode": "create",
+      "input": {
+        "contactId": "01M8Z2F326RMQZTZ6DK2JQADCH"
+      },
+      "valid": true,
+      "result": {
+        "contactId": "01M8Z2F326RMQZTZ6DK2JQADCH",
+        "products": [],
+        "quantity": 1,
+        "appointment": null
+      }
+    },
+    {
+      "model": "crm-pim",
+      "collection": "deals",
+      "mode": "create",
+      "input": {
+        "contactId": "01M8Z2F326RMQZTZ6DK2JQADCH",
+        "products": [
+          "01M8Z2F326RMQZTZ6DK2JQADCG"
+        ],
+        "quantity": 3,
+        "appointment": "2024-12-31T23:59"
+      },
+      "valid": true,
+      "result": {
+        "contactId": "01M8Z2F326RMQZTZ6DK2JQADCH",
+        "products": [
+          "01M8Z2F326RMQZTZ6DK2JQADCG"
+        ],
+        "quantity": 3,
+        "appointment": "2024-12-31T23:59"
+      }
+    },
+    {
+      "model": "crm-pim",
+      "collection": "deals",
+      "mode": "create",
+      "input": {
+        "contactId": "01M8Z2F326RMQZTZ6DK2JQADCH",
+        "appointment": null,
+        "products": null
+      },
+      "valid": false
+    },
+    {
+      "model": "crm-pim",
+      "collection": "deals",
+      "mode": "create",
+      "input": {
+        "contactId": "01M8Z2F326RMQZTZ6DK2JQADCH",
+        "appointment": "2024-12-31T23:59Z"
+      },
+      "valid": false
+    },
+    {
+      "model": "crm-pim",
+      "collection": "deals",
+      "mode": "create",
+      "input": {
+        "contactId": "01M8Z2F326RMQZTZ6DK2JQADCH",
+        "quantity": null
+      },
+      "valid": false
+    },
+    {
+      "model": "crm-pim",
+      "collection": "deals",
+      "mode": "create",
+      "input": {
+        "contactId": 0
+      },
+      "valid": false
+    },
+    {
+      "model": "crm-pim",
+      "collection": "deals",
+      "mode": "patch",
+      "input": {
+        "appointment": null,
+        "products": []
+      },
+      "valid": true,
+      "result": {
+        "products": [],
+        "appointment": null
+      }
+    },
+    {
+      "model": "crm-pim",
+      "collection": "deals",
+      "mode": "patch",
+      "input": {
+        "createdAt": "2024-02-29T12:00:00Z"
+      },
+      "valid": false
+    },
+    {
+      "model": "crm-pim",
+      "collection": "contacts",
+      "mode": "create",
+      "input": {
+        "companyId": 1,
+        "email": "a@example.org"
+      },
+      "valid": true,
+      "result": {
+        "companyId": 1,
+        "email": "a@example.org"
+      }
+    },
+    {
+      "model": "crm-pim",
+      "collection": "contacts",
+      "mode": "create",
+      "input": {
+        "companyId": 0,
+        "email": "a@example.org"
+      },
+      "valid": false
+    },
+    {
+      "model": "crm-pim",
+      "collection": "contacts",
+      "mode": "create",
+      "input": {
+        "companyId": "1",
+        "email": "a@example.org"
+      },
+      "valid": false
+    },
+    {
+      "model": "crm-pim",
+      "collection": "contacts",
+      "mode": "patch",
+      "input": {
+        "companyId": null
+      },
+      "valid": false
+    },
+    {
+      "model": "nullable-required",
+      "collection": "notes",
+      "mode": "create",
+      "input": {
+        "note": null
+      },
+      "valid": true,
+      "result": {
+        "note": null
+      }
+    },
+    {
+      "model": "nullable-required",
+      "collection": "notes",
+      "mode": "create",
+      "input": {},
+      "valid": false
+    },
+    {
+      "model": "nullable-required",
+      "collection": "notes",
+      "mode": "create",
+      "input": {
+        "note": "x"
+      },
+      "valid": true,
+      "result": {
+        "note": "x"
+      }
+    },
+    {
+      "model": "nullable-required",
+      "collection": "notes",
+      "mode": "patch",
+      "input": {
+        "note": null
+      },
+      "valid": true,
+      "result": {
+        "note": null
+      }
+    },
+    {
+      "model": "nullable-required",
+      "collection": "notes",
+      "mode": "patch",
+      "input": {},
+      "valid": true,
+      "result": {}
+    }
+  ]
+}

@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:smarty-cab:entity:3:draft",
+  "$id": "urn:smarty-cab:entity:3",
   "type": "object",
   "additionalProperties": false,
   "required": ["version", "name", "collections"],
   "properties": {
-    "$schema": {"const": "urn:smarty-cab:entity:3:draft"},
+    "$schema": {"const": "urn:smarty-cab:entity:3"},
     "version": {"const": 3},
     "name": {"$ref": "#/$defs/name"},
     "collections": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/collection"}}

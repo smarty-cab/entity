@@ -1,4 +1,4 @@
-# Model identity and ChangeSet v3 (draft)
+# Model identity and ChangeSet v3
 
 ## Canonical bytes
 
@@ -12,9 +12,11 @@ Validate the model first. Make a copy and remove only the following properties.
 | enum option | label |
 | index | false unique |
 
+Sort collections by name and the fields of each collection by name, in Unicode scalar order.
 Sort index declarations lexicographically by the sequence of logical field names.
 Preserve the order of the fields within each index. Sort enum options by value in Unicode
-scalar order. The presentation layer owns display ordering. Keep all other arrays in order. Preserve every member of schema and default, including names like required,
+scalar order. The presentation layer owns display ordering, so declaration order of collections,
+fields, indexes and options does not change the fingerprint. Keep all other arrays in order. Preserve every member of schema and default, including names like required,
 title and label. Sort **all** object keys recursively in Unicode scalar order (equivalently,
 lexicographic UTF-8 bytes). No Unicode normalization. Use compact JSON without spaces or a
 trailing newline. Encode strings as JSON.stringify does, with only quote, backslash and control
@@ -43,7 +45,12 @@ python3 tools/changeset.py v3/conformance/model.json v3/conformance/rename.json 
 Use the trusted stored snapshot. Compare baseRevision and fromFingerprint. Apply operations
 sequentially on a copy. Validate consecutive addCollection operations as a group, creating
 all tables in the group before adding PostgreSQL foreign keys. Other operations validate individually.
-This allows mutual targets. Inserting the first rows into a mandatory cycle still needs a separate
+This allows mutual targets.
+Mutually referencing new collections, such as two addCollection operations whose belongsTo
+fields point at each other, must therefore appear as consecutive addCollection operations in
+the ChangeSet. Targets are resolved after the whole consecutive block is added. A cycle split
+by any other operation fails with an unknown target. The ChangeSet v3 identifier is
+`urn:smarty-cab:changeset:3`. Inserting the first rows into a mandatory cycle still needs a separate
 loading strategy because the reference foreign keys are immediate. Require a changed model and an exact
 toFingerprint match before executing SQL. Stage dependent objects in valid order.
 The destination field, table or index definition must satisfy the full application schema.
@@ -71,7 +78,8 @@ Commit the outer transaction to persist results. Rolling it back discards succes
 
 Call bind(db, app, revision) once after creating tables from a trusted model. The adapter checks
 each declared table and join table against a fresh projection on the same engine. It compares
-columns, defaults, CHECK constraints, keys, foreign key actions, indexes and additional triggers.
+columns, defaults, CHECK constraints, keys, foreign key actions, indexes, additional triggers
+and, on PostgreSQL, rewrite rules other than the internal `_RETURN` rule.
 SQLite inspects sqlite_schema and PRAGMAs against an in-memory database. PostgreSQL locks
 the declared tables and uses a temporary projection in a rolled-back savepoint. The comparison
 is conservative. Handwritten SQL can be rejected even when equivalent. Unrelated tables,
@@ -103,7 +111,11 @@ fingerprint. Regenerate pending plans from this identity. A mismatching physical
 (for example an enum CHECK with a different value order) requires a reviewed migration first.
 There is no automatic upgrade of v1, v2 or older drafts.
 
-This version intentionally rejects drops, type conversions, changes of ID strategy and enum
-changes requiring replacement of an existing CHECK. These need a separately reviewed data
-migration and a database-specific plan. Application bindings outside Entity, including older
+ChangeSet v3.0 is strictly non-destructive. It allows additive operations, explicit renames,
+safe relaxations and metadata changes. This version intentionally rejects drops, type
+conversions, changes of ID strategy and enum changes requiring replacement of an existing
+CHECK. These need a separately reviewed data migration and a database-specific plan.
+Destructive operations such as dropCollection, dropField and type or idStrategy changes are
+reserved for v3.1, together with explicit data-migration plans, and will not break v3.0
+compatibility. Application bindings outside Entity, including older
 API clients, need their own versioned migration or projection. Opening a model never upgrades it.

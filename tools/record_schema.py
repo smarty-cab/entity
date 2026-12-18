@@ -1,4 +1,4 @@
-"""Compile a validated Entity collection into a closed Draft 2020-12 full-read schema."""
+"""Compile a validated Entity collection into closed Draft 2020-12 record schemas."""
 
 from entity import MAX, check, validate
 
@@ -75,3 +75,34 @@ def compile_record(app, name):
         "properties": props,
         "additionalProperties": False,
     }
+
+
+def compile_write(app, name, mode):
+    """Describe a create or patch payload as data for independent write codecs.
+
+    Each field carries its wire key, the value schema and the create-time fill rule.
+    Codecs check the payload and return the explicit values that Python record() returns.
+    """
+    check(mode in ("create", "patch"), "expected create or patch")
+    read = compile_record(app, name)
+    c = next(c for c in app["collections"] if c["name"] == name)
+    fields = []
+    for f in c["fields"]:
+        key = f.get("foreignKey", f["name"])
+        item = {"key": key, "schema": read["properties"][key]}
+        if mode == "create":
+            if f.get("required"):
+                item["fill"] = "reject"
+            elif "default" in f:
+                item["fill"] = "default"
+                item["default"] = f["default"]
+            elif f["type"] == "manyToMany":
+                item["fill"] = "default"
+                item["default"] = []
+            elif f.get("nullable"):
+                item["fill"] = "default"
+                item["default"] = None
+            else:
+                item["fill"] = "reject"
+        fields.append(item)
+    return {"mode": mode, "collection": name, "fields": fields}

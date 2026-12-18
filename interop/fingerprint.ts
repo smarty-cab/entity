@@ -19,6 +19,8 @@ try {
   process.exit(1);
 }
 delete app.$schema;
+const byName = (a: any, b: any) => Buffer.compare(Buffer.from(a.name), Buffer.from(b.name));
+app.collections.sort(byName);
 for (const collection of app.collections) {
   delete collection.title;
   for (const key of ["timestamps", "versioned", "singleton"])
@@ -35,5 +37,6 @@ for (const collection of app.collections) {
     if (field.minLength === 0) delete field.minLength;
     for (const option of field.options ?? []) delete option.label;
   }
+  collection.fields.sort(byName);
 }
 console.log("3:" + createHash("sha256").update(canonical(app)).digest("hex"));

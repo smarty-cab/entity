@@ -2,7 +2,7 @@
 
 Use this repository as a local input to a code generator. The target may be any language or framework.
 No SmartyCab runtime, network schema resolution or specific application shell is required.
-Pin the revision and verify SHA256SUMS against a trusted copy before generation. The v3 files are drafts.
+Pin the revision and verify SHA256SUMS against a trusted copy before generation. Entity v3 is a Release Candidate (pre-freeze) and is not tagged yet.
 
 ## Inputs
 

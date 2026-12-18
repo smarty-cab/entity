@@ -31,20 +31,78 @@ func portable(raw []byte) bool {
 	}
 }
 
-func generic(path string, raw []byte) int {
-	const url = "urn:entity:read"
+func compile(schema any) (*jsonschema.Schema, error) {
+	const url = "urn:entity:field"
 	compiler := jsonschema.NewCompiler()
+	if err := compiler.AddResource(url, schema); err != nil {
+		return nil, err
+	}
+	return compiler.Compile(url)
+}
+
+// Apply create defaults or collect patch values exactly as the reference record() does.
+func write(contract map[string]any, wire any) (map[string]any, bool) {
+	input, ok := wire.(map[string]any)
+	mode, _ := contract["mode"].(string)
+	fields, fieldsOK := contract["fields"].([]any)
+	if !ok || !fieldsOK || (mode != "create" && mode != "patch") {
+		return nil, false
+	}
+	pending := map[string]bool{}
+	for key := range input {
+		pending[key] = true
+	}
+	result := map[string]any{}
+	for _, item := range fields {
+		field, ok := item.(map[string]any)
+		if !ok {
+			return nil, false
+		}
+		key, _ := field["key"].(string)
+		var v any
+		if _, present := input[key]; present {
+			v = input[key]
+			delete(pending, key)
+		} else if mode == "patch" {
+			continue
+		} else if field["fill"] == "default" {
+			v = field["default"]
+		} else {
+			return nil, false
+		}
+		validator, err := compile(field["schema"])
+		if err != nil || validator.Validate(v) != nil {
+			return nil, false
+		}
+		result[key] = v
+	}
+	return result, len(pending) == 0
+}
+
+func generic(path string, raw []byte) int {
 	buf, err := os.ReadFile(path)
-	var schema, wire any
-	if err != nil || json.Unmarshal(buf, &schema) != nil || compiler.AddResource(url, schema) != nil {
+	var contract, wire any
+	if err != nil || json.Unmarshal(buf, &contract) != nil {
 		return 2
 	}
-	validator, err := compiler.Compile(url)
-	if err != nil {
-		return 2
-	}
-	if !portable(raw) || json.Unmarshal(raw, &wire) != nil || validator.Validate(wire) != nil {
+	if !portable(raw) || json.Unmarshal(raw, &wire) != nil {
 		return 1
+	}
+	object, _ := contract.(map[string]any)
+	if _, writing := object["mode"]; writing {
+		result, ok := write(object, wire)
+		if !ok {
+			return 1
+		}
+		wire = result
+	} else {
+		validator, err := compile(contract)
+		if err != nil {
+			return 2
+		}
+		if validator.Validate(wire) != nil {
+			return 1
+		}
 	}
 	if json.MarshalWrite(os.Stdout, wire) != nil {
 		return 2

@@ -6,7 +6,7 @@ specification and fixtures. No SmartyCab account, runtime or schema service is r
 
 | Version | Status | Resources |
 | --- | --- | --- |
-| v3 | Draft 3, subject to incompatible changes | [Specification](v3/README.md) · [Schema](v3/application.schema.json) · [Types](v3/field-types.json) |
+| v3 | Release Candidate (pre-freeze), `urn:smarty-cab:entity:3`, pending final review before tagging `v3.0.0` | [Specification](v3/README.md) · [Schema](v3/application.schema.json) · [Types](v3/field-types.json) |
 | v2 | Frozen snapshot from workspace | [Compatibility and fingerprints](v2/README.md) |
 | v1 | Original published contract | [Schema](v1/application.schema.json) · [Catalog](examples/catalog.json) |
 
@@ -35,7 +35,8 @@ Create validation fills defaults. Database constraints enforce uniqueness and re
 
 [ChangeSet](v3/changeset.md) checks the binding and physical schema inside the caller's transaction.
 Operations cover additive changes, explicit renames, limited relaxation and presentation metadata.
-The adapter rejects destructive changes. Draft 2 installations need an explicit binding upgrade.
+ChangeSet v3.0 is non-destructive; the adapter rejects destructive changes, which are reserved
+for v3.1. Draft 2 installations need an explicit binding upgrade.
 Pin the exact contract revision and verify `sha256sum -c SHA256SUMS` from the root.
 File checksums and model identity serve different purposes.
 

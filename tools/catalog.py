@@ -62,6 +62,10 @@ def pg_snapshot(db, namespace):
                 JOIN pg_class x ON x.oid=i.indexrelid WHERE true""",
         "triggers": """SELECT t.relname,g.tgname FROM pg_trigger g JOIN pg_class t ON t.oid=g.tgrelid
                        WHERE NOT g.tgisinternal""",
+        "rules": """SELECT t.relname,r.rulename,r.ev_type,r.ev_enabled,r.is_instead,
+                   pg_get_ruledef(r.oid)
+                FROM pg_rewrite r JOIN pg_class t ON t.oid=r.ev_class
+                WHERE r.rulename<>'_RETURN'""",
     }
     result = {}
     for kind, query in queries.items():
