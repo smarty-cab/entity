@@ -1,0 +1,460 @@
+{
+  "$schema": "urn:smarty-cab:entity:3",
+  "version": 3,
+  "name": "linktreeInvites",
+  "collections": [
+    {
+      "name": "platformSettings",
+      "idStrategy": "ulid",
+      "singleton": true,
+      "versioned": true,
+      "fields": [
+        {
+          "name": "platformName",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "inviteOnly",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "name": "defaultInviteMaxUses",
+          "type": "integer",
+          "default": 1
+        },
+        {
+          "name": "reservedSlugs",
+          "type": "json",
+          "default": [],
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "profiles",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "versioned": true,
+      "fields": [
+        {
+          "name": "slug",
+          "type": "string",
+          "format": "slug",
+          "unique": true,
+          "minLength": 1,
+          "maxLength": 40
+        },
+        {
+          "name": "displayName",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "bio",
+          "type": "text",
+          "default": ""
+        },
+        {
+          "name": "avatar",
+          "type": "string",
+          "format": "media",
+          "nullable": true
+        },
+        {
+          "name": "accentColor",
+          "type": "string",
+          "format": "color",
+          "nullable": true
+        },
+        {
+          "name": "theme",
+          "type": "json",
+          "default": {},
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "background": {
+                "type": "string"
+              },
+              "buttonStyle": {
+                "type": "string",
+                "enum": [
+                  "solid",
+                  "outline",
+                  "soft"
+                ]
+              },
+              "font": {
+                "type": "string"
+              },
+              "darkMode": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        {
+          "name": "social",
+          "type": "json",
+          "default": [],
+          "schema": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "network",
+                "url"
+              ],
+              "properties": {
+                "network": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "invitedBy",
+          "type": "belongsTo",
+          "foreignKey": "invitedById",
+          "target": "profiles",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "enum",
+          "options": [
+            {
+              "value": "active"
+            },
+            {
+              "value": "suspended"
+            },
+            {
+              "value": "deleted"
+            }
+          ],
+          "default": "active"
+        },
+        {
+          "name": "published",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "invitedBy"
+          ]
+        },
+        {
+          "fields": [
+            "status"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "links",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "profile",
+          "type": "belongsTo",
+          "foreignKey": "profileId",
+          "target": "profiles",
+          "onDelete": "cascade"
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "minLength": 1,
+          "maxLength": 120
+        },
+        {
+          "name": "href",
+          "type": "string",
+          "format": "url",
+          "required": true
+        },
+        {
+          "name": "icon",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "default": 0
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "default": true
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "profile",
+            "position"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "blocks",
+      "idStrategy": "ulid",
+      "fields": [
+        {
+          "name": "profile",
+          "type": "belongsTo",
+          "foreignKey": "profileId",
+          "target": "profiles",
+          "onDelete": "cascade"
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "options": [
+            {
+              "value": "heading"
+            },
+            {
+              "value": "text"
+            },
+            {
+              "value": "image"
+            },
+            {
+              "value": "video"
+            },
+            {
+              "value": "divider"
+            }
+          ],
+          "required": true
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "format": "markdown",
+          "nullable": true
+        },
+        {
+          "name": "media",
+          "type": "string",
+          "format": "media",
+          "nullable": true
+        },
+        {
+          "name": "embedUrl",
+          "type": "string",
+          "format": "url",
+          "nullable": true
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "default": 0
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "default": true
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "profile",
+            "position"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "invites",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "versioned": true,
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "unique": true,
+          "minLength": 6,
+          "maxLength": 32
+        },
+        {
+          "name": "createdBy",
+          "type": "belongsTo",
+          "foreignKey": "createdById",
+          "target": "profiles",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "parentInvite",
+          "type": "belongsTo",
+          "foreignKey": "parentInviteId",
+          "target": "invites",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "maxUses",
+          "type": "integer",
+          "default": 1
+        },
+        {
+          "name": "usedCount",
+          "type": "integer",
+          "default": 0
+        },
+        {
+          "name": "expiresAt",
+          "type": "timestamp",
+          "nullable": true
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "createdBy"
+          ]
+        },
+        {
+          "fields": [
+            "active",
+            "expiresAt"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "inviteRedemptions",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "invite",
+          "type": "belongsTo",
+          "foreignKey": "inviteId",
+          "target": "invites",
+          "onDelete": "restrict"
+        },
+        {
+          "name": "profile",
+          "type": "belongsTo",
+          "foreignKey": "profileId",
+          "target": "profiles",
+          "onDelete": "cascade"
+        },
+        {
+          "name": "redeemedAt",
+          "type": "timestamp"
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "invite",
+            "profile"
+          ],
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "linkClicks",
+      "idStrategy": "integer",
+      "fields": [
+        {
+          "name": "link",
+          "type": "belongsTo",
+          "foreignKey": "linkId",
+          "target": "links",
+          "onDelete": "cascade"
+        },
+        {
+          "name": "occurredAt",
+          "type": "timestamp"
+        },
+        {
+          "name": "referrer",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "country",
+          "type": "string",
+          "nullable": true,
+          "minLength": 2,
+          "maxLength": 2
+        },
+        {
+          "name": "device",
+          "type": "enum",
+          "options": [
+            {
+              "value": "mobile"
+            },
+            {
+              "value": "tablet"
+            },
+            {
+              "value": "desktop"
+            },
+            {
+              "value": "other"
+            }
+          ],
+          "default": "other"
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "link",
+            "occurredAt"
+          ]
+        }
+      ]
+    }
+  ]
+}

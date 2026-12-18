@@ -1,0 +1,977 @@
+{
+  "$schema": "urn:smarty-cab:entity:3",
+  "version": 3,
+  "name": "starterCms",
+  "collections": [
+    {
+      "name": "siteSettings",
+      "title": "Site settings",
+      "idStrategy": "ulid",
+      "singleton": true,
+      "versioned": true,
+      "fields": [
+        {
+          "name": "siteName",
+          "type": "string",
+          "required": true,
+          "minLength": 1,
+          "maxLength": 120
+        },
+        {
+          "name": "tagline",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "homeUrl",
+          "type": "string",
+          "format": "url"
+        },
+        {
+          "name": "logo",
+          "type": "belongsTo",
+          "foreignKey": "logoId",
+          "target": "media",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "defaultLocale",
+          "type": "string",
+          "default": "en",
+          "maxLength": 16
+        },
+        {
+          "name": "contactEmail",
+          "type": "string",
+          "format": "email",
+          "nullable": true
+        },
+        {
+          "name": "currency",
+          "type": "enum",
+          "options": [
+            {
+              "value": "EUR"
+            },
+            {
+              "value": "USD"
+            },
+            {
+              "value": "GBP"
+            }
+          ],
+          "default": "EUR"
+        },
+        {
+          "name": "shopEnabled",
+          "type": "boolean",
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "media",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "file",
+          "type": "string",
+          "format": "file",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "options": [
+            {
+              "value": "image"
+            },
+            {
+              "value": "video"
+            },
+            {
+              "value": "document"
+            }
+          ],
+          "default": "image"
+        },
+        {
+          "name": "alt",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "mimeType",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "sizeBytes",
+          "type": "integer",
+          "default": 0
+        },
+        {
+          "name": "width",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "height",
+          "type": "integer",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "kind"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "categories",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "slug",
+          "type": "string",
+          "format": "slug",
+          "unique": true
+        },
+        {
+          "name": "parent",
+          "type": "belongsTo",
+          "foreignKey": "parentId",
+          "target": "categories",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "default": 0
+        }
+      ]
+    },
+    {
+      "name": "tags",
+      "idStrategy": "ulid",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "slug",
+          "type": "string",
+          "format": "slug",
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "pages",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "versioned": true,
+      "fields": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "minLength": 1,
+          "maxLength": 255
+        },
+        {
+          "name": "slug",
+          "type": "string",
+          "format": "slug",
+          "unique": true
+        },
+        {
+          "name": "parent",
+          "type": "belongsTo",
+          "foreignKey": "parentId",
+          "target": "pages",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "bodyMd",
+          "type": "text",
+          "format": "markdown",
+          "default": ""
+        },
+        {
+          "name": "status",
+          "type": "enum",
+          "options": [
+            {
+              "value": "draft"
+            },
+            {
+              "value": "published"
+            },
+            {
+              "value": "archived"
+            }
+          ],
+          "default": "draft"
+        },
+        {
+          "name": "publishedAt",
+          "type": "timestamp",
+          "nullable": true
+        },
+        {
+          "name": "seo",
+          "type": "json",
+          "default": {},
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "title": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 320
+              },
+              "noIndex": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "status",
+            "publishedAt"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "posts",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "versioned": true,
+      "fields": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "minLength": 1,
+          "maxLength": 255
+        },
+        {
+          "name": "slug",
+          "type": "string",
+          "format": "slug",
+          "unique": true
+        },
+        {
+          "name": "excerpt",
+          "type": "text",
+          "default": ""
+        },
+        {
+          "name": "bodyMd",
+          "type": "text",
+          "format": "markdown",
+          "default": ""
+        },
+        {
+          "name": "coverImage",
+          "type": "belongsTo",
+          "foreignKey": "coverImageId",
+          "target": "media",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "category",
+          "type": "belongsTo",
+          "foreignKey": "categoryId",
+          "target": "categories",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "tags",
+          "type": "manyToMany",
+          "target": "tags",
+          "through": "postTags"
+        },
+        {
+          "name": "status",
+          "type": "enum",
+          "options": [
+            {
+              "value": "draft"
+            },
+            {
+              "value": "published"
+            },
+            {
+              "value": "archived"
+            }
+          ],
+          "default": "draft"
+        },
+        {
+          "name": "featured",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "publishedAt",
+          "type": "timestamp",
+          "nullable": true
+        },
+        {
+          "name": "seo",
+          "type": "json",
+          "default": {},
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "title": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 320
+              },
+              "noIndex": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "status",
+            "publishedAt"
+          ]
+        },
+        {
+          "fields": [
+            "category"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "comments",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "post",
+          "type": "belongsTo",
+          "foreignKey": "postId",
+          "target": "posts",
+          "onDelete": "cascade"
+        },
+        {
+          "name": "parent",
+          "type": "belongsTo",
+          "foreignKey": "parentId",
+          "target": "comments",
+          "onDelete": "cascade",
+          "nullable": true
+        },
+        {
+          "name": "authorName",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "authorEmail",
+          "type": "string",
+          "format": "email",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "minLength": 1
+        },
+        {
+          "name": "status",
+          "type": "enum",
+          "options": [
+            {
+              "value": "pending"
+            },
+            {
+              "value": "approved"
+            },
+            {
+              "value": "spam"
+            }
+          ],
+          "default": "pending"
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "post",
+            "status"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "menus",
+      "idStrategy": "ulid",
+      "fields": [
+        {
+          "name": "key",
+          "type": "string",
+          "format": "slug",
+          "unique": true
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        }
+      ]
+    },
+    {
+      "name": "menuItems",
+      "idStrategy": "ulid",
+      "fields": [
+        {
+          "name": "menu",
+          "type": "belongsTo",
+          "foreignKey": "menuId",
+          "target": "menus",
+          "onDelete": "cascade"
+        },
+        {
+          "name": "parent",
+          "type": "belongsTo",
+          "foreignKey": "parentId",
+          "target": "menuItems",
+          "onDelete": "cascade",
+          "nullable": true
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "href",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "page",
+          "type": "belongsTo",
+          "foreignKey": "pageId",
+          "target": "pages",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "post",
+          "type": "belongsTo",
+          "foreignKey": "postId",
+          "target": "posts",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "category",
+          "type": "belongsTo",
+          "foreignKey": "categoryId",
+          "target": "categories",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "default": 0
+        },
+        {
+          "name": "openInNewTab",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "menu",
+            "position"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "leads",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "format": "email",
+          "required": true
+        },
+        {
+          "name": "phone",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "company",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "message",
+          "type": "text",
+          "default": ""
+        },
+        {
+          "name": "source",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "enum",
+          "options": [
+            {
+              "value": "new"
+            },
+            {
+              "value": "contacted"
+            },
+            {
+              "value": "qualified"
+            },
+            {
+              "value": "closed"
+            }
+          ],
+          "default": "new"
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "status"
+          ]
+        },
+        {
+          "fields": [
+            "email"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "productCategories",
+      "idStrategy": "ulid",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "slug",
+          "type": "string",
+          "format": "slug",
+          "unique": true
+        },
+        {
+          "name": "parent",
+          "type": "belongsTo",
+          "foreignKey": "parentId",
+          "target": "productCategories",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "default": 0
+        }
+      ]
+    },
+    {
+      "name": "products",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "versioned": true,
+      "fields": [
+        {
+          "name": "sku",
+          "type": "string",
+          "unique": true,
+          "minLength": 1
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "slug",
+          "type": "string",
+          "format": "slug",
+          "unique": true
+        },
+        {
+          "name": "descriptionMd",
+          "type": "text",
+          "format": "markdown",
+          "default": ""
+        },
+        {
+          "name": "category",
+          "type": "belongsTo",
+          "foreignKey": "categoryId",
+          "target": "productCategories",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "coverImage",
+          "type": "belongsTo",
+          "foreignKey": "coverImageId",
+          "target": "media",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "currency",
+          "type": "enum",
+          "options": [
+            {
+              "value": "EUR"
+            },
+            {
+              "value": "USD"
+            },
+            {
+              "value": "GBP"
+            }
+          ],
+          "required": true
+        },
+        {
+          "name": "priceMinor",
+          "type": "money",
+          "currencyField": "currency"
+        },
+        {
+          "name": "compareAtMinor",
+          "type": "money",
+          "currencyField": "currency",
+          "nullable": true
+        },
+        {
+          "name": "stock",
+          "type": "integer",
+          "default": 0
+        },
+        {
+          "name": "weightKg",
+          "type": "decimal",
+          "precision": 10,
+          "scale": 3,
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "enum",
+          "options": [
+            {
+              "value": "draft"
+            },
+            {
+              "value": "active"
+            },
+            {
+              "value": "archived"
+            }
+          ],
+          "default": "draft"
+        },
+        {
+          "name": "seo",
+          "type": "json",
+          "default": {},
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "title": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 320
+              },
+              "noIndex": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "category",
+            "status"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "orders",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "versioned": true,
+      "fields": [
+        {
+          "name": "number",
+          "type": "string",
+          "unique": true,
+          "minLength": 1
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "format": "email",
+          "required": true
+        },
+        {
+          "name": "customerName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "enum",
+          "options": [
+            {
+              "value": "pending"
+            },
+            {
+              "value": "paid"
+            },
+            {
+              "value": "shipped"
+            },
+            {
+              "value": "completed"
+            },
+            {
+              "value": "cancelled"
+            }
+          ],
+          "default": "pending"
+        },
+        {
+          "name": "currency",
+          "type": "enum",
+          "options": [
+            {
+              "value": "EUR"
+            },
+            {
+              "value": "USD"
+            },
+            {
+              "value": "GBP"
+            }
+          ],
+          "required": true
+        },
+        {
+          "name": "subtotalMinor",
+          "type": "money",
+          "currencyField": "currency",
+          "default": 0
+        },
+        {
+          "name": "shippingMinor",
+          "type": "money",
+          "currencyField": "currency",
+          "default": 0
+        },
+        {
+          "name": "totalMinor",
+          "type": "money",
+          "currencyField": "currency",
+          "default": 0
+        },
+        {
+          "name": "shippingAddress",
+          "type": "json",
+          "nullable": true,
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "line1",
+              "city",
+              "postalCode",
+              "country"
+            ],
+            "properties": {
+              "line1": {
+                "type": "string"
+              },
+              "line2": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              },
+              "postalCode": {
+                "type": "string"
+              },
+              "country": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 2
+              }
+            }
+          }
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "default": ""
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "status"
+          ]
+        },
+        {
+          "fields": [
+            "email"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "orderItems",
+      "idStrategy": "ulid",
+      "fields": [
+        {
+          "name": "order",
+          "type": "belongsTo",
+          "foreignKey": "orderId",
+          "target": "orders",
+          "onDelete": "cascade"
+        },
+        {
+          "name": "product",
+          "type": "belongsTo",
+          "foreignKey": "productId",
+          "target": "products",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "sku",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "quantity",
+          "type": "integer",
+          "default": 1
+        },
+        {
+          "name": "currency",
+          "type": "enum",
+          "options": [
+            {
+              "value": "EUR"
+            },
+            {
+              "value": "USD"
+            },
+            {
+              "value": "GBP"
+            }
+          ],
+          "required": true
+        },
+        {
+          "name": "unitPriceMinor",
+          "type": "money",
+          "currencyField": "currency"
+        },
+        {
+          "name": "lineTotalMinor",
+          "type": "money",
+          "currencyField": "currency"
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "order"
+          ]
+        }
+      ]
+    }
+  ]
+}

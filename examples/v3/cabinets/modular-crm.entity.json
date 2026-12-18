@@ -1,0 +1,1032 @@
+{
+  "$schema": "urn:smarty-cab:entity:3",
+  "version": 3,
+  "name": "modularCrm",
+  "collections": [
+    {
+      "name": "crmSettings",
+      "idStrategy": "ulid",
+      "singleton": true,
+      "versioned": true,
+      "fields": [
+        {
+          "name": "companyName",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "currency",
+          "type": "enum",
+          "options": [
+            {
+              "value": "EUR"
+            },
+            {
+              "value": "USD"
+            },
+            {
+              "value": "GBP"
+            }
+          ],
+          "default": "EUR"
+        },
+        {
+          "name": "timezone",
+          "type": "string",
+          "default": "UTC"
+        }
+      ]
+    },
+    {
+      "name": "staff",
+      "title": "Employees",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "format": "email",
+          "unique": true
+        },
+        {
+          "name": "role",
+          "type": "enum",
+          "options": [
+            {
+              "value": "admin"
+            },
+            {
+              "value": "manager"
+            },
+            {
+              "value": "agent"
+            },
+            {
+              "value": "member"
+            }
+          ],
+          "default": "member"
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "default": true
+        }
+      ]
+    },
+    {
+      "name": "organizations",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "website",
+          "type": "string",
+          "format": "url",
+          "nullable": true
+        },
+        {
+          "name": "industry",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "owner",
+          "type": "belongsTo",
+          "foreignKey": "ownerId",
+          "target": "staff",
+          "onDelete": "setNull",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "name"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "contacts",
+      "title": "Clients and contacts",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "organization",
+          "type": "belongsTo",
+          "foreignKey": "organizationId",
+          "target": "organizations",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "firstName",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "lastName",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "format": "email",
+          "nullable": true
+        },
+        {
+          "name": "phone",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "owner",
+          "type": "belongsTo",
+          "foreignKey": "ownerId",
+          "target": "staff",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "options": [
+            {
+              "value": "client"
+            },
+            {
+              "value": "prospect"
+            },
+            {
+              "value": "partner"
+            }
+          ],
+          "default": "prospect"
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "organization"
+          ]
+        },
+        {
+          "fields": [
+            "email"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pipelines",
+      "idStrategy": "ulid",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "unique": true,
+          "minLength": 1
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "options": [
+            {
+              "value": "sales"
+            },
+            {
+              "value": "projects"
+            },
+            {
+              "value": "support"
+            }
+          ],
+          "default": "sales"
+        }
+      ]
+    },
+    {
+      "name": "pipelineStages",
+      "idStrategy": "ulid",
+      "fields": [
+        {
+          "name": "pipeline",
+          "type": "belongsTo",
+          "foreignKey": "pipelineId",
+          "target": "pipelines",
+          "onDelete": "cascade"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "default": 0
+        },
+        {
+          "name": "probability",
+          "type": "integer",
+          "default": 0
+        },
+        {
+          "name": "outcome",
+          "type": "enum",
+          "options": [
+            {
+              "value": "open"
+            },
+            {
+              "value": "won"
+            },
+            {
+              "value": "lost"
+            }
+          ],
+          "default": "open"
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "pipeline",
+            "name"
+          ],
+          "unique": true
+        },
+        {
+          "fields": [
+            "pipeline",
+            "position"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "leads",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "versioned": true,
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "format": "email",
+          "nullable": true
+        },
+        {
+          "name": "phone",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "companyName",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "source",
+          "type": "enum",
+          "options": [
+            {
+              "value": "web"
+            },
+            {
+              "value": "email"
+            },
+            {
+              "value": "phone"
+            },
+            {
+              "value": "referral"
+            },
+            {
+              "value": "import"
+            }
+          ],
+          "default": "web"
+        },
+        {
+          "name": "status",
+          "type": "enum",
+          "options": [
+            {
+              "value": "new"
+            },
+            {
+              "value": "working"
+            },
+            {
+              "value": "qualified"
+            },
+            {
+              "value": "disqualified"
+            }
+          ],
+          "default": "new"
+        },
+        {
+          "name": "owner",
+          "type": "belongsTo",
+          "foreignKey": "ownerId",
+          "target": "staff",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "convertedContact",
+          "type": "belongsTo",
+          "foreignKey": "convertedContactId",
+          "target": "contacts",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "convertedDeal",
+          "type": "belongsTo",
+          "foreignKey": "convertedDealId",
+          "target": "deals",
+          "onDelete": "setNull",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "status"
+          ]
+        },
+        {
+          "fields": [
+            "owner"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "inquiries",
+      "title": "Requests",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "subject",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "default": ""
+        },
+        {
+          "name": "channel",
+          "type": "enum",
+          "options": [
+            {
+              "value": "web"
+            },
+            {
+              "value": "email"
+            },
+            {
+              "value": "phone"
+            },
+            {
+              "value": "chat"
+            }
+          ],
+          "default": "web"
+        },
+        {
+          "name": "status",
+          "type": "enum",
+          "options": [
+            {
+              "value": "new"
+            },
+            {
+              "value": "inProgress"
+            },
+            {
+              "value": "converted"
+            },
+            {
+              "value": "closed"
+            }
+          ],
+          "default": "new"
+        },
+        {
+          "name": "contact",
+          "type": "belongsTo",
+          "foreignKey": "contactId",
+          "target": "contacts",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "assignee",
+          "type": "belongsTo",
+          "foreignKey": "assigneeId",
+          "target": "staff",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "lead",
+          "type": "belongsTo",
+          "foreignKey": "leadId",
+          "target": "leads",
+          "onDelete": "setNull",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "status"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "deals",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "versioned": true,
+      "fields": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "organization",
+          "type": "belongsTo",
+          "foreignKey": "organizationId",
+          "target": "organizations",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "contact",
+          "type": "belongsTo",
+          "foreignKey": "contactId",
+          "target": "contacts",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "stage",
+          "type": "belongsTo",
+          "foreignKey": "stageId",
+          "target": "pipelineStages",
+          "onDelete": "restrict"
+        },
+        {
+          "name": "owner",
+          "type": "belongsTo",
+          "foreignKey": "ownerId",
+          "target": "staff",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "currency",
+          "type": "enum",
+          "options": [
+            {
+              "value": "EUR"
+            },
+            {
+              "value": "USD"
+            },
+            {
+              "value": "GBP"
+            }
+          ],
+          "required": true
+        },
+        {
+          "name": "amountMinor",
+          "type": "money",
+          "currencyField": "currency",
+          "default": 0
+        },
+        {
+          "name": "status",
+          "type": "enum",
+          "options": [
+            {
+              "value": "open"
+            },
+            {
+              "value": "won"
+            },
+            {
+              "value": "lost"
+            }
+          ],
+          "default": "open"
+        },
+        {
+          "name": "expectedCloseOn",
+          "type": "date",
+          "nullable": true
+        },
+        {
+          "name": "closedAt",
+          "type": "timestamp",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "stage",
+            "status"
+          ]
+        },
+        {
+          "fields": [
+            "owner"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "projects",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "organization",
+          "type": "belongsTo",
+          "foreignKey": "organizationId",
+          "target": "organizations",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "deal",
+          "type": "belongsTo",
+          "foreignKey": "dealId",
+          "target": "deals",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "owner",
+          "type": "belongsTo",
+          "foreignKey": "ownerId",
+          "target": "staff",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "enum",
+          "options": [
+            {
+              "value": "planned"
+            },
+            {
+              "value": "active"
+            },
+            {
+              "value": "onHold"
+            },
+            {
+              "value": "done"
+            },
+            {
+              "value": "cancelled"
+            }
+          ],
+          "default": "planned"
+        },
+        {
+          "name": "startsOn",
+          "type": "date",
+          "nullable": true
+        },
+        {
+          "name": "dueOn",
+          "type": "date",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "status"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "tasks",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "format": "markdown",
+          "default": ""
+        },
+        {
+          "name": "project",
+          "type": "belongsTo",
+          "foreignKey": "projectId",
+          "target": "projects",
+          "onDelete": "cascade",
+          "nullable": true
+        },
+        {
+          "name": "deal",
+          "type": "belongsTo",
+          "foreignKey": "dealId",
+          "target": "deals",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "assignee",
+          "type": "belongsTo",
+          "foreignKey": "assigneeId",
+          "target": "staff",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "enum",
+          "options": [
+            {
+              "value": "todo"
+            },
+            {
+              "value": "doing"
+            },
+            {
+              "value": "review"
+            },
+            {
+              "value": "done"
+            }
+          ],
+          "default": "todo"
+        },
+        {
+          "name": "priority",
+          "type": "enum",
+          "options": [
+            {
+              "value": "low"
+            },
+            {
+              "value": "normal"
+            },
+            {
+              "value": "high"
+            },
+            {
+              "value": "urgent"
+            }
+          ],
+          "default": "normal"
+        },
+        {
+          "name": "dueAt",
+          "type": "timestamp",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "assignee",
+            "status"
+          ]
+        },
+        {
+          "fields": [
+            "project",
+            "status"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "tickets",
+      "title": "Support tickets",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "versioned": true,
+      "fields": [
+        {
+          "name": "subject",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "default": ""
+        },
+        {
+          "name": "contact",
+          "type": "belongsTo",
+          "foreignKey": "contactId",
+          "target": "contacts",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "organization",
+          "type": "belongsTo",
+          "foreignKey": "organizationId",
+          "target": "organizations",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "assignee",
+          "type": "belongsTo",
+          "foreignKey": "assigneeId",
+          "target": "staff",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "enum",
+          "options": [
+            {
+              "value": "open"
+            },
+            {
+              "value": "pending"
+            },
+            {
+              "value": "resolved"
+            },
+            {
+              "value": "closed"
+            }
+          ],
+          "default": "open"
+        },
+        {
+          "name": "priority",
+          "type": "enum",
+          "options": [
+            {
+              "value": "low"
+            },
+            {
+              "value": "normal"
+            },
+            {
+              "value": "high"
+            },
+            {
+              "value": "urgent"
+            }
+          ],
+          "default": "normal"
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "status",
+            "priority"
+          ]
+        },
+        {
+          "fields": [
+            "assignee"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ticketComments",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "ticket",
+          "type": "belongsTo",
+          "foreignKey": "ticketId",
+          "target": "tickets",
+          "onDelete": "cascade"
+        },
+        {
+          "name": "author",
+          "type": "belongsTo",
+          "foreignKey": "authorId",
+          "target": "staff",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "format": "markdown",
+          "minLength": 1
+        },
+        {
+          "name": "internal",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "ticket"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "chatChannels",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "options": [
+            {
+              "value": "public"
+            },
+            {
+              "value": "private"
+            },
+            {
+              "value": "direct"
+            }
+          ],
+          "default": "public"
+        },
+        {
+          "name": "project",
+          "type": "belongsTo",
+          "foreignKey": "projectId",
+          "target": "projects",
+          "onDelete": "setNull",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "name": "chatMembers",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "channel",
+          "type": "belongsTo",
+          "foreignKey": "channelId",
+          "target": "chatChannels",
+          "onDelete": "cascade"
+        },
+        {
+          "name": "staff",
+          "type": "belongsTo",
+          "foreignKey": "staffId",
+          "target": "staff",
+          "onDelete": "cascade"
+        },
+        {
+          "name": "role",
+          "type": "enum",
+          "options": [
+            {
+              "value": "member"
+            },
+            {
+              "value": "admin"
+            }
+          ],
+          "default": "member"
+        },
+        {
+          "name": "lastReadAt",
+          "type": "timestamp",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "channel",
+            "staff"
+          ],
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "chatMessages",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "channel",
+          "type": "belongsTo",
+          "foreignKey": "channelId",
+          "target": "chatChannels",
+          "onDelete": "cascade"
+        },
+        {
+          "name": "author",
+          "type": "belongsTo",
+          "foreignKey": "authorId",
+          "target": "staff",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "replyTo",
+          "type": "belongsTo",
+          "foreignKey": "replyToId",
+          "target": "chatMessages",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "format": "markdown",
+          "minLength": 1
+        },
+        {
+          "name": "edited",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "channel"
+          ]
+        }
+      ]
+    }
+  ]
+}

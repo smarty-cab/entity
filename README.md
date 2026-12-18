@@ -15,6 +15,8 @@ specification and fixtures. No SmartyCab account, runtime or schema service is r
 ## Quick start
 
 Start with the [CMS](examples/v3/cms.json) or [CRM and PIM](examples/v3/crm-pim.json).
+Five larger [reference cabinet models](examples/v3/cabinets/) cover a starter CMS, a restaurant with mini PIM,
+a link-in-bio platform with invites, a modular CRM and smart home with Home Lab.
 The reference tools use Python 3.10+. After installing dependencies the basic suite runs offline.
 
 ```sh

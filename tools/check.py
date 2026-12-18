@@ -656,6 +656,119 @@ def flatten(value):
         yield value
 
 
+def cabinets(engines, adapters, interop, tmp):
+    """Reference cabinet models: validation, DDL, bind with drift check, fingerprints and read codecs."""
+    from catalog import table_names, verify
+
+    files = sorted((ROOT / "examples/v3/cabinets").glob("*.entity.json"))
+    check(len(files) == 5, "expected five reference cabinet models")
+    reads = 0
+    for path in files:
+        app = load(path)
+        validate(app)
+        for engine in engines:
+            ddl(app, engine)
+            with database(app, engine) as db:
+                changeset.bind(db, app)
+                verify(db, app, engine)
+                if engine == "sqlite":
+                    names = {r[0] for r in db.execute("SELECT name FROM main.sqlite_schema WHERE type='table'")}
+                else:
+                    names = {
+                        r[0]
+                        for r in db.execute("SELECT tablename FROM pg_tables WHERE schemaname=current_schema()")
+                    }
+                names -= {"sqlite_sequence", "_entity_state", "_entity_changes"}
+                check(names == set(table_names(app)), f"missing tables for {path.name} on {engine}")
+        if interop:
+            docs = [app]
+            shuffled = deepcopy(app)
+            shuffled["collections"].reverse()
+            for c in shuffled["collections"]:
+                c["fields"].reverse()
+            docs.append(shuffled)
+            for doc in docs:
+                output = subprocess.run(
+                    ["node", ROOT / "interop/fingerprint.ts"],
+                    input=canonical(doc),
+                    check=True,
+                    capture_output=True,
+                )
+                check(
+                    output.stdout.decode().strip() == fingerprint_v3(doc),
+                    "TypeScript fingerprint drift " + path.name,
+                )
+        if adapters:
+            collections = {c["name"]: c for c in app["collections"]}
+            for c in app["collections"]:
+                schema = compile_record(app, c["name"])
+                Schema.check_schema(schema)
+                out = Path(tmp) / (path.stem + "." + c["name"] + ".schema.json")
+                out.write_bytes(canonical(schema))
+                row = sample_record(c, collections)
+                check(record(app, c["name"], row, "read") == row, (path.name, c["name"]))
+                Schema(schema).validate(row)
+                for cmd in adapters:
+                    run_adapter(cmd, canonical(row), True, schema=out)
+                    run_adapter(cmd, canonical({**row, "unexpectedKey": 1}), False, schema=out)
+                reads += 1
+    print(
+        "OK 5 reference cabinet models, validation, DDL, bind and drift check on",
+        ", ".join(engines) + ("; Python / TypeScript fingerprints" if interop else ""),
+    )
+    if adapters:
+        print("OK", reads, "cabinet collection read schemas,", len(adapters), "external codecs")
+
+
+def sample_record(c, collections):
+    """Build one valid full-read record from field defaults, options and fixed samples."""
+    ulid = "01M8Z2F326RMQZTZ6DK2JQADCG"
+
+    def ident(target):
+        return 1 if collections[target]["idStrategy"] == "integer" else ulid
+
+    row = {"id": 1 if c["idStrategy"] == "integer" else ulid}
+    if c.get("versioned"):
+        row["version"] = 1
+    if c.get("timestamps"):
+        row.update(createdAt="2026-12-04T10:00:00Z", updatedAt="2026-12-04T10:00:00Z")
+    samples = {
+        "string": "sample",
+        "text": "sample",
+        "integer": 1,
+        "money": 100,
+        "boolean": True,
+        "date": "2026-12-04",
+        "datetime": "2026-12-04T10:00",
+        "timestamp": "2026-12-04T10:00:00Z",
+    }
+    for f in c["fields"]:
+        t = f["type"]
+        key = f.get("foreignKey", f["name"])
+        if t == "manyToMany":
+            row[f["name"]] = [ident(f["target"])]
+        elif t == "belongsTo":
+            row[key] = ident(f["target"])
+        elif "default" in f:
+            row[key] = f["default"]
+        elif t == "enum":
+            row[key] = f["options"][0]["value"]
+        elif t == "decimal":
+            row[key] = "1" + ("." + "0" * f["scale"] if f["scale"] else "")
+        elif t == "json" and f.get("nullable"):
+            row[key] = None
+        elif t == "json":
+            row[key] = [] if f.get("schema", {}).get("type") == "array" else {}
+        else:
+            v = samples[t]
+            if isinstance(v, str):
+                v = v + "x" * max(0, f.get("minLength", 0) - len(v))
+                if "maxLength" in f:
+                    v = v[: f["maxLength"]]
+            row[key] = v
+    return row
+
+
 def build(tmp):
     target = Path(tmp)
     go = target / "exchange-go"
@@ -706,6 +819,12 @@ if __name__ == "__main__":
         generic_tests(tmp, adapters + [[path.resolve()] for path in args.generic_adapter])
         write_tests(tmp, adapters + [[path.resolve()] for path in args.generic_adapter])
         adapters.extend([[path.resolve()] for path in args.adapter])
+        cabinets(
+            ["sqlite", "postgres"] if args.postgres else ["sqlite"],
+            adapters if args.interop or args.generic_adapter else [],
+            args.interop,
+            tmp,
+        )
         wire_tests(adapters)
         for engine in ["sqlite", "postgres"] if args.postgres else ["sqlite"]:
             constraints(engine)

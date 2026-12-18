@@ -1,0 +1,777 @@
+{
+  "$schema": "urn:smarty-cab:entity:3",
+  "version": 3,
+  "name": "restaurantPim",
+  "collections": [
+    {
+      "name": "venueSettings",
+      "title": "Venue settings",
+      "idStrategy": "ulid",
+      "singleton": true,
+      "versioned": true,
+      "fields": [
+        {
+          "name": "venueName",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "currency",
+          "type": "enum",
+          "options": [
+            {
+              "value": "EUR"
+            },
+            {
+              "value": "USD"
+            }
+          ],
+          "default": "EUR"
+        },
+        {
+          "name": "timezone",
+          "type": "string",
+          "default": "UTC"
+        },
+        {
+          "name": "phone",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "address",
+          "type": "text",
+          "default": ""
+        },
+        {
+          "name": "openingHours",
+          "type": "json",
+          "default": [],
+          "schema": {
+            "type": "array",
+            "maxItems": 7,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "day",
+                "opens",
+                "closes"
+              ],
+              "properties": {
+                "day": {
+                  "type": "integer"
+                },
+                "opens": {
+                  "type": "string"
+                },
+                "closes": {
+                  "type": "string"
+                },
+                "closed": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "menuCategories",
+      "idStrategy": "ulid",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "slug",
+          "type": "string",
+          "format": "slug",
+          "unique": true
+        },
+        {
+          "name": "parent",
+          "type": "belongsTo",
+          "foreignKey": "parentId",
+          "target": "menuCategories",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "default": 0
+        },
+        {
+          "name": "visible",
+          "type": "boolean",
+          "default": true
+        }
+      ]
+    },
+    {
+      "name": "dishes",
+      "title": "Dishes and products",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "versioned": true,
+      "fields": [
+        {
+          "name": "sku",
+          "type": "string",
+          "unique": true,
+          "minLength": 1
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "default": ""
+        },
+        {
+          "name": "category",
+          "type": "belongsTo",
+          "foreignKey": "categoryId",
+          "target": "menuCategories",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "options": [
+            {
+              "value": "dish"
+            },
+            {
+              "value": "drink"
+            },
+            {
+              "value": "retail"
+            }
+          ],
+          "default": "dish"
+        },
+        {
+          "name": "currency",
+          "type": "enum",
+          "options": [
+            {
+              "value": "EUR"
+            },
+            {
+              "value": "USD"
+            }
+          ],
+          "required": true
+        },
+        {
+          "name": "priceMinor",
+          "type": "money",
+          "currencyField": "currency"
+        },
+        {
+          "name": "portion",
+          "type": "decimal",
+          "precision": 10,
+          "scale": 3,
+          "nullable": true
+        },
+        {
+          "name": "portionUnit",
+          "type": "enum",
+          "options": [
+            {
+              "value": "g"
+            },
+            {
+              "value": "ml"
+            },
+            {
+              "value": "pcs"
+            }
+          ],
+          "default": "g"
+        },
+        {
+          "name": "image",
+          "type": "string",
+          "format": "media",
+          "nullable": true
+        },
+        {
+          "name": "attributes",
+          "type": "json",
+          "default": {},
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "allergens": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 32
+              },
+              "spicy": {
+                "type": "boolean"
+              },
+              "vegetarian": {
+                "type": "boolean"
+              },
+              "vegan": {
+                "type": "boolean"
+              },
+              "calories": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        {
+          "name": "available",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "name": "modifierGroups",
+          "type": "manyToMany",
+          "target": "modifierGroups",
+          "through": "dishModifierGroups"
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "category",
+            "available"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "modifierGroups",
+      "idStrategy": "ulid",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "minSelect",
+          "type": "integer",
+          "default": 0
+        },
+        {
+          "name": "maxSelect",
+          "type": "integer",
+          "default": 1
+        }
+      ]
+    },
+    {
+      "name": "modifiers",
+      "idStrategy": "ulid",
+      "fields": [
+        {
+          "name": "group",
+          "type": "belongsTo",
+          "foreignKey": "groupId",
+          "target": "modifierGroups",
+          "onDelete": "cascade"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "currency",
+          "type": "enum",
+          "options": [
+            {
+              "value": "EUR"
+            },
+            {
+              "value": "USD"
+            }
+          ],
+          "required": true
+        },
+        {
+          "name": "priceMinor",
+          "type": "money",
+          "currencyField": "currency",
+          "default": 0
+        },
+        {
+          "name": "available",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "default": 0
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "group",
+            "position"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ingredients",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "versioned": true,
+      "fields": [
+        {
+          "name": "sku",
+          "type": "string",
+          "unique": true,
+          "minLength": 1
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "unit",
+          "type": "enum",
+          "options": [
+            {
+              "value": "g"
+            },
+            {
+              "value": "kg"
+            },
+            {
+              "value": "ml"
+            },
+            {
+              "value": "l"
+            },
+            {
+              "value": "pcs"
+            }
+          ],
+          "required": true
+        },
+        {
+          "name": "stock",
+          "type": "decimal",
+          "precision": 12,
+          "scale": 3,
+          "default": "0.000"
+        },
+        {
+          "name": "reorderLevel",
+          "type": "decimal",
+          "precision": 12,
+          "scale": 3,
+          "nullable": true
+        },
+        {
+          "name": "currency",
+          "type": "enum",
+          "options": [
+            {
+              "value": "EUR"
+            },
+            {
+              "value": "USD"
+            }
+          ],
+          "default": "EUR"
+        },
+        {
+          "name": "costMinor",
+          "type": "money",
+          "currencyField": "currency",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "name": "recipeItems",
+      "idStrategy": "ulid",
+      "fields": [
+        {
+          "name": "dish",
+          "type": "belongsTo",
+          "foreignKey": "dishId",
+          "target": "dishes",
+          "onDelete": "cascade"
+        },
+        {
+          "name": "ingredient",
+          "type": "belongsTo",
+          "foreignKey": "ingredientId",
+          "target": "ingredients",
+          "onDelete": "restrict"
+        },
+        {
+          "name": "quantity",
+          "type": "decimal",
+          "precision": 12,
+          "scale": 3
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "dish",
+            "ingredient"
+          ],
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "tables",
+      "idStrategy": "integer",
+      "fields": [
+        {
+          "name": "label",
+          "type": "string",
+          "unique": true,
+          "minLength": 1
+        },
+        {
+          "name": "seats",
+          "type": "integer",
+          "default": 2
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "default": true
+        }
+      ]
+    },
+    {
+      "name": "reservations",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "versioned": true,
+      "fields": [
+        {
+          "name": "table",
+          "type": "belongsTo",
+          "foreignKey": "tableId",
+          "target": "tables",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "guestName",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "guestPhone",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "guestEmail",
+          "type": "string",
+          "format": "email",
+          "nullable": true
+        },
+        {
+          "name": "partySize",
+          "type": "integer",
+          "default": 2
+        },
+        {
+          "name": "startsAt",
+          "type": "datetime"
+        },
+        {
+          "name": "durationMinutes",
+          "type": "integer",
+          "default": 120
+        },
+        {
+          "name": "status",
+          "type": "enum",
+          "options": [
+            {
+              "value": "booked"
+            },
+            {
+              "value": "confirmed"
+            },
+            {
+              "value": "seated"
+            },
+            {
+              "value": "completed"
+            },
+            {
+              "value": "cancelled"
+            },
+            {
+              "value": "noShow"
+            }
+          ],
+          "default": "booked"
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "default": ""
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "startsAt"
+          ]
+        },
+        {
+          "fields": [
+            "status",
+            "startsAt"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "orders",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "versioned": true,
+      "fields": [
+        {
+          "name": "number",
+          "type": "integer",
+          "unique": true,
+          "nullable": true
+        },
+        {
+          "name": "table",
+          "type": "belongsTo",
+          "foreignKey": "tableId",
+          "target": "tables",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "reservation",
+          "type": "belongsTo",
+          "foreignKey": "reservationId",
+          "target": "reservations",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "options": [
+            {
+              "value": "dineIn"
+            },
+            {
+              "value": "takeaway"
+            },
+            {
+              "value": "delivery"
+            }
+          ],
+          "default": "dineIn"
+        },
+        {
+          "name": "status",
+          "type": "enum",
+          "options": [
+            {
+              "value": "open"
+            },
+            {
+              "value": "preparing"
+            },
+            {
+              "value": "served"
+            },
+            {
+              "value": "paid"
+            },
+            {
+              "value": "cancelled"
+            }
+          ],
+          "default": "open"
+        },
+        {
+          "name": "currency",
+          "type": "enum",
+          "options": [
+            {
+              "value": "EUR"
+            },
+            {
+              "value": "USD"
+            }
+          ],
+          "required": true
+        },
+        {
+          "name": "totalMinor",
+          "type": "money",
+          "currencyField": "currency",
+          "default": 0
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "default": ""
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "status"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "orderItems",
+      "idStrategy": "ulid",
+      "fields": [
+        {
+          "name": "order",
+          "type": "belongsTo",
+          "foreignKey": "orderId",
+          "target": "orders",
+          "onDelete": "cascade"
+        },
+        {
+          "name": "dish",
+          "type": "belongsTo",
+          "foreignKey": "dishId",
+          "target": "dishes",
+          "onDelete": "restrict"
+        },
+        {
+          "name": "quantity",
+          "type": "integer",
+          "default": 1
+        },
+        {
+          "name": "currency",
+          "type": "enum",
+          "options": [
+            {
+              "value": "EUR"
+            },
+            {
+              "value": "USD"
+            }
+          ],
+          "required": true
+        },
+        {
+          "name": "unitPriceMinor",
+          "type": "money",
+          "currencyField": "currency"
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "order"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "orderItemModifiers",
+      "idStrategy": "ulid",
+      "fields": [
+        {
+          "name": "orderItem",
+          "type": "belongsTo",
+          "foreignKey": "orderItemId",
+          "target": "orderItems",
+          "onDelete": "cascade"
+        },
+        {
+          "name": "modifier",
+          "type": "belongsTo",
+          "foreignKey": "modifierId",
+          "target": "modifiers",
+          "onDelete": "restrict"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "currency",
+          "type": "enum",
+          "options": [
+            {
+              "value": "EUR"
+            },
+            {
+              "value": "USD"
+            }
+          ],
+          "required": true
+        },
+        {
+          "name": "priceMinor",
+          "type": "money",
+          "currencyField": "currency",
+          "default": 0
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "orderItem",
+            "modifier"
+          ],
+          "unique": true
+        }
+      ]
+    }
+  ]
+}

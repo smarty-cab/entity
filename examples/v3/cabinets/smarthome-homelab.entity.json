@@ -1,0 +1,827 @@
+{
+  "$schema": "urn:smarty-cab:entity:3",
+  "version": 3,
+  "name": "smarthomeHomelab",
+  "collections": [
+    {
+      "name": "homeSettings",
+      "idStrategy": "ulid",
+      "singleton": true,
+      "versioned": true,
+      "fields": [
+        {
+          "name": "homeName",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "timezone",
+          "type": "string",
+          "default": "UTC"
+        },
+        {
+          "name": "awayMode",
+          "type": "boolean",
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "rooms",
+      "idStrategy": "ulid",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "unique": true,
+          "minLength": 1
+        },
+        {
+          "name": "floor",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "options": [
+            {
+              "value": "living"
+            },
+            {
+              "value": "kitchen"
+            },
+            {
+              "value": "bedroom"
+            },
+            {
+              "value": "office"
+            },
+            {
+              "value": "server"
+            },
+            {
+              "value": "outdoor"
+            },
+            {
+              "value": "other"
+            }
+          ],
+          "default": "other"
+        }
+      ]
+    },
+    {
+      "name": "devices",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "versioned": true,
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "externalKey",
+          "type": "string",
+          "unique": true,
+          "minLength": 1
+        },
+        {
+          "name": "room",
+          "type": "belongsTo",
+          "foreignKey": "roomId",
+          "target": "rooms",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "protocol",
+          "type": "enum",
+          "options": [
+            {
+              "value": "mqtt"
+            },
+            {
+              "value": "zigbee"
+            },
+            {
+              "value": "zwave"
+            },
+            {
+              "value": "wifi"
+            },
+            {
+              "value": "matter"
+            },
+            {
+              "value": "http"
+            }
+          ],
+          "required": true
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "options": [
+            {
+              "value": "light"
+            },
+            {
+              "value": "switch"
+            },
+            {
+              "value": "sensor"
+            },
+            {
+              "value": "climate"
+            },
+            {
+              "value": "lock"
+            },
+            {
+              "value": "camera"
+            },
+            {
+              "value": "media"
+            },
+            {
+              "value": "other"
+            }
+          ],
+          "default": "other"
+        },
+        {
+          "name": "capabilities",
+          "type": "json",
+          "default": [],
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "kind"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "switch",
+                    "brightness",
+                    "temperature",
+                    "humidity",
+                    "motion",
+                    "contact",
+                    "color"
+                  ]
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "readOnly": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "desiredState",
+          "type": "json",
+          "default": {},
+          "schema": {
+            "type": "object"
+          }
+        },
+        {
+          "name": "reportedState",
+          "type": "json",
+          "default": {},
+          "schema": {
+            "type": "object"
+          }
+        },
+        {
+          "name": "reportedAt",
+          "type": "timestamp",
+          "nullable": true
+        },
+        {
+          "name": "online",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "default": true
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "room"
+          ]
+        },
+        {
+          "fields": [
+            "protocol"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "automations",
+      "title": "Automations and scenes",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "versioned": true,
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "options": [
+            {
+              "value": "automation"
+            },
+            {
+              "value": "scene"
+            }
+          ],
+          "default": "automation"
+        },
+        {
+          "name": "room",
+          "type": "belongsTo",
+          "foreignKey": "roomId",
+          "target": "rooms",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "name": "triggers",
+          "type": "json",
+          "default": [],
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "state",
+                    "schedule",
+                    "event",
+                    "manual"
+                  ]
+                },
+                "deviceKey": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "days": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "actions",
+          "type": "json",
+          "default": [],
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "setDevice",
+                    "runScene",
+                    "notify",
+                    "delay"
+                  ]
+                },
+                "deviceKey": {
+                  "type": "string"
+                },
+                "scene": {
+                  "type": "string"
+                },
+                "seconds": {
+                  "type": "integer"
+                },
+                "state": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "devices",
+          "type": "manyToMany",
+          "target": "devices",
+          "through": "automationDevices"
+        }
+      ]
+    },
+    {
+      "name": "hosts",
+      "title": "Home Lab nodes",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "hostname",
+          "type": "string",
+          "unique": true,
+          "minLength": 1
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "room",
+          "type": "belongsTo",
+          "foreignKey": "roomId",
+          "target": "rooms",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "role",
+          "type": "enum",
+          "options": [
+            {
+              "value": "server"
+            },
+            {
+              "value": "nas"
+            },
+            {
+              "value": "router"
+            },
+            {
+              "value": "workstation"
+            },
+            {
+              "value": "raspberryPi"
+            },
+            {
+              "value": "other"
+            }
+          ],
+          "default": "server"
+        },
+        {
+          "name": "status",
+          "type": "enum",
+          "options": [
+            {
+              "value": "online"
+            },
+            {
+              "value": "offline"
+            },
+            {
+              "value": "maintenance"
+            },
+            {
+              "value": "unknown"
+            }
+          ],
+          "default": "unknown"
+        },
+        {
+          "name": "os",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "lastSeenAt",
+          "type": "timestamp",
+          "nullable": true
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "default": ""
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "status"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "services",
+      "title": "Services and containers",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "versioned": true,
+      "fields": [
+        {
+          "name": "host",
+          "type": "belongsTo",
+          "foreignKey": "hostId",
+          "target": "hosts",
+          "onDelete": "cascade"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "options": [
+            {
+              "value": "container"
+            },
+            {
+              "value": "vm"
+            },
+            {
+              "value": "systemd"
+            },
+            {
+              "value": "other"
+            }
+          ],
+          "default": "container"
+        },
+        {
+          "name": "image",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "ports",
+          "type": "json",
+          "default": [],
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "port"
+              ],
+              "properties": {
+                "port": {
+                  "type": "integer"
+                },
+                "hostPort": {
+                  "type": "integer"
+                },
+                "protocol": {
+                  "type": "string",
+                  "enum": [
+                    "tcp",
+                    "udp"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "format": "url",
+          "nullable": true
+        },
+        {
+          "name": "desired",
+          "type": "enum",
+          "options": [
+            {
+              "value": "running"
+            },
+            {
+              "value": "stopped"
+            }
+          ],
+          "default": "running"
+        },
+        {
+          "name": "health",
+          "type": "enum",
+          "options": [
+            {
+              "value": "unknown"
+            },
+            {
+              "value": "starting"
+            },
+            {
+              "value": "healthy"
+            },
+            {
+              "value": "unhealthy"
+            }
+          ],
+          "default": "unknown"
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "host",
+            "name"
+          ],
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "alerts",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "fields": [
+        {
+          "name": "message",
+          "type": "text",
+          "minLength": 1
+        },
+        {
+          "name": "severity",
+          "type": "enum",
+          "options": [
+            {
+              "value": "info"
+            },
+            {
+              "value": "warning"
+            },
+            {
+              "value": "critical"
+            }
+          ],
+          "default": "warning"
+        },
+        {
+          "name": "status",
+          "type": "enum",
+          "options": [
+            {
+              "value": "open"
+            },
+            {
+              "value": "acknowledged"
+            },
+            {
+              "value": "resolved"
+            }
+          ],
+          "default": "open"
+        },
+        {
+          "name": "device",
+          "type": "belongsTo",
+          "foreignKey": "deviceId",
+          "target": "devices",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "host",
+          "type": "belongsTo",
+          "foreignKey": "hostId",
+          "target": "hosts",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "service",
+          "type": "belongsTo",
+          "foreignKey": "serviceId",
+          "target": "services",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "openedAt",
+          "type": "timestamp",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "status",
+            "severity"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "incidents",
+      "idStrategy": "ulid",
+      "timestamps": true,
+      "versioned": true,
+      "fields": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "name": "summary",
+          "type": "text",
+          "format": "markdown",
+          "default": ""
+        },
+        {
+          "name": "severity",
+          "type": "enum",
+          "options": [
+            {
+              "value": "minor"
+            },
+            {
+              "value": "major"
+            },
+            {
+              "value": "critical"
+            }
+          ],
+          "default": "minor"
+        },
+        {
+          "name": "status",
+          "type": "enum",
+          "options": [
+            {
+              "value": "open"
+            },
+            {
+              "value": "investigating"
+            },
+            {
+              "value": "resolved"
+            }
+          ],
+          "default": "open"
+        },
+        {
+          "name": "alerts",
+          "type": "manyToMany",
+          "target": "alerts",
+          "through": "incidentAlerts"
+        },
+        {
+          "name": "resolvedAt",
+          "type": "timestamp",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "status"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "eventLogs",
+      "idStrategy": "integer",
+      "fields": [
+        {
+          "name": "occurredAt",
+          "type": "timestamp"
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "options": [
+            {
+              "value": "state"
+            },
+            {
+              "value": "command"
+            },
+            {
+              "value": "system"
+            },
+            {
+              "value": "security"
+            }
+          ],
+          "default": "state"
+        },
+        {
+          "name": "level",
+          "type": "enum",
+          "options": [
+            {
+              "value": "debug"
+            },
+            {
+              "value": "info"
+            },
+            {
+              "value": "warning"
+            },
+            {
+              "value": "error"
+            }
+          ],
+          "default": "info"
+        },
+        {
+          "name": "device",
+          "type": "belongsTo",
+          "foreignKey": "deviceId",
+          "target": "devices",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "host",
+          "type": "belongsTo",
+          "foreignKey": "hostId",
+          "target": "hosts",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "service",
+          "type": "belongsTo",
+          "foreignKey": "serviceId",
+          "target": "services",
+          "onDelete": "setNull",
+          "nullable": true
+        },
+        {
+          "name": "message",
+          "type": "text",
+          "default": ""
+        },
+        {
+          "name": "payload",
+          "type": "json",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "fields": [
+            "occurredAt"
+          ]
+        },
+        {
+          "fields": [
+            "device",
+            "occurredAt"
+          ]
+        }
+      ]
+    }
+  ]
+}

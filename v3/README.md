@@ -20,7 +20,7 @@ Compose modules first, then validate the complete model. No builder or service i
 }
 ```
 
-[CMS](../examples/v3/cms.json) · [CRM and PIM](../examples/v3/crm-pim.json) ·
+[CMS](../examples/v3/cms.json) · [CRM and PIM](../examples/v3/crm-pim.json) · [Reference cabinets](../examples/v3/cabinets/) ·
 [Type registry](field-types.json) · [ChangeSet](changeset.md) · [Conformance](../interop/README.md)
 
 ## JSON boundary
