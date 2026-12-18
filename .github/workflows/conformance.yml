@@ -30,6 +30,7 @@ jobs:
           cache: false
       - run: rustup toolchain install 1.100.1 --profile minimal && rustup override set 1.100.1
       - run: sha256sum -c SHA256SUMS
+      - run: npm ci --prefix interop --ignore-scripts --no-audit --no-fund
       - run: python3 -m pip install 'jsonschema>=4.22,<5' 'psycopg[binary]>=3.1,<4'
       - run: python3 tools/check.py --interop --postgres
         env:

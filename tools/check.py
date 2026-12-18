@@ -15,6 +15,7 @@ from copy import deepcopy
 from pathlib import Path
 
 import changeset
+import test_migrations
 from entity import (
     MODEL,
     REGISTRY,
@@ -32,6 +33,7 @@ from entity import (
     value,
 )
 from entity import fingerprint as fingerprint_v3
+from record_schema import compile_record
 
 V2 = ROOT / "v2/conformance"
 V3 = ROOT / "v3/conformance"
@@ -151,6 +153,7 @@ def database(app, engine):
     if engine == "sqlite":
         db = sqlite3.connect(":memory:")
         db.executescript(ddl(app, engine))
+        db.execute("BEGIN")
     else:
         import psycopg
 
@@ -217,15 +220,18 @@ def constraints(engine):
     print("OK", engine, "constraints and version check")
 
 
-def run_adapter(cmd, raw, valid, phase="before"):
+def run_adapter(cmd, raw, valid, phase="before", schema=None):
+    env = {k: v for k, v in os.environ.items() if k not in ("ENTITY_TEST_DSN", "ENTITY_RECORD_SCHEMA")}
+    env["ENTITY_EXCHANGE_PHASE"] = phase
+    if schema:
+        env["ENTITY_RECORD_SCHEMA"] = str(schema)
     proc = subprocess.run(
         cmd,
         check=False,
         input=raw,
         capture_output=True,
         timeout=15,
-        env={k: v for k, v in os.environ.items() if k != "ENTITY_TEST_DSN"}
-        | {"ENTITY_EXCHANGE_PHASE": phase},
+        env=env,
     )
     if not valid:
         check(proc.returncode == 1, f"{cmd}: expected rejection of {raw!r}, got {proc.returncode}")
@@ -275,8 +281,13 @@ def exchange(engine, adapters):
                 marks = ",".join(["?" if engine == "sqlite" else "%s"] * 4)
                 db.execute(f"INSERT INTO forms(id,version,title,fields_json) VALUES ({marks})", params)
             receipt = changeset.apply(db, change)
-            check(receipt == (1, fingerprint_v3(target)), "wrong receipt")
-            check(changeset.apply(db, change) == receipt, "failed retry")
+            check(
+                receipt["revision"] == 1
+                and receipt["currentFingerprint"] == fingerprint_v3(target)
+                and not receipt["replayed"],
+                "wrong receipt",
+            )
+            check(changeset.apply(db, change) == {**receipt, "replayed": True}, "failed retry")
             check(
                 parse(db.execute("SELECT model FROM _entity_state").fetchone()[0]) == target,
                 "model drift",
@@ -490,8 +501,17 @@ def semantics(interop):
     c["fields"][0].update(title="State", nullable=False, unique=False, required=False)
     c["fields"][0]["options"][0]["label"] = "Draft"
     check(fingerprint_v3(other) == vector["fingerprint"], "UI changed v3 binding")
+    ordered = deepcopy(CMS)
+    posts = ordered["collections"][2]
+    posts["indexes"].append({"fields": ["title"]})
+    shuffled = deepcopy(ordered)
+    shuffled["collections"][2]["indexes"].reverse()
+    next(f for f in shuffled["collections"][2]["fields"] if "options" in f)["options"].reverse()
+    check(fingerprint_v3(ordered) == fingerprint_v3(shuffled), "unordered declaration drift")
+    posts["indexes"][0]["fields"].reverse()
+    check(fingerprint_v3(ordered) != fingerprint_v3(shuffled), "lost compound index order")
     if interop:
-        for doc in [model, other, CMS, SALES, MODEL3, load(V3 / "renamed.json")]:
+        for doc in [model, other, CMS, SALES, ordered, shuffled, MODEL3, load(V3 / "renamed.json")]:
             output = subprocess.run(
                 ["node", ROOT / "interop/fingerprint.ts"],
                 input=canonical(doc),
@@ -499,6 +519,14 @@ def semantics(interop):
                 capture_output=True,
             )
             check(output.stdout.decode().strip() == fingerprint_v3(doc), "TypeScript fingerprint drift")
+        for bad in [dict(CMS, unknown=True), dict(CMS, collections=CMS["collections"][2:3])]:
+            output = subprocess.run(
+                ["node", ROOT / "interop/fingerprint.ts"],
+                input=canonical(bad),
+                check=False,
+                capture_output=True,
+            )
+            check(output.returncode == 1 and not output.stdout, "unvalidated TypeScript hash")
         print("OK Python / TypeScript v3 fingerprints")
     for key in ("title", "required", "label"):
         changed = deepcopy(model)
@@ -533,10 +561,57 @@ def semantics(interop):
     reject(validate, doc)
 
 
+def generic_tests(tmp, adapters):
+    seen = set()
+    for case in load(V3 / "collections.json"):
+        model = load(ROOT / "examples/v3" / (case["model"] + ".json"))
+        name = case["collection"]
+        schema = compile_record(model, name)
+        Schema.check_schema(schema)
+        path = Path(tmp) / (name + ".schema.json")
+        path.write_bytes(canonical(schema))
+        seen.update(f["type"] for c in model["collections"] if c["name"] == name for f in c["fields"])
+        good = case["record"]
+        record(model, name, good, "read")
+        Schema(schema).validate(good)
+        for cmd in adapters:
+            run_adapter(cmd, canonical(good), True, schema=path)
+        if name == "products":
+            raw = canonical(good)
+            for literal in [b"-0", b"1.0", b"1e0", b"9007199254740993"]:
+                malformed = raw.replace(b"-1250", literal)
+                for cmd in adapters:
+                    run_adapter(cmd, malformed, False, schema=path)
+        bad = [{**good, **patch} for patch in case["invalid"]]
+        bad.append({k: v for k, v in good.items() if k != "id"})
+        for row in bad:
+            reject(record, model, name, row, "read")
+            if not any(
+                type(v) is float or (type(v) is int and abs(v) > 2**53 - 1) for v in flatten(row)
+            ):
+                reject(Schema(schema).validate, row)
+            for cmd in adapters:
+                run_adapter(cmd, json.dumps(row).encode(), False, schema=path)
+    check(seen == set(REGISTRY["types"]), "missing field type in exchange fixtures")
+    print("OK all 13 types, CMS/CRM/PIM closed read schemas,", len(adapters), "external codecs")
+
+
+def flatten(value):
+    if isinstance(value, (list, dict)):
+        for item in value.values() if isinstance(value, dict) else value:
+            yield from flatten(item)
+    else:
+        yield value
+
+
 def build(tmp):
     target = Path(tmp)
     go = target / "exchange-go"
-    subprocess.run(["go", "build", "-o", go, ROOT / "interop/exchange.go"], check=True)
+    subprocess.run(
+        ["go", "build", "-buildvcs=false", "-mod=readonly", "-o", go, "."],
+        cwd=ROOT / "interop",
+        check=True,
+    )
     subprocess.run(
         [
             "cargo",
@@ -545,16 +620,27 @@ def build(tmp):
             "--manifest-path",
             ROOT / "interop/rust/Cargo.toml",
             "--target-dir",
-            target,
+            Path(os.environ.get("CARGO_TARGET_DIR", target)),
         ],
         check=True,
     )
-    return [[go], [target / "debug/entity-exchange"], ["node", ROOT / "interop/exchange.ts"]]
+    return [
+        [go],
+        [Path(os.environ.get("CARGO_TARGET_DIR", target)) / "debug/entity-exchange"],
+        ["node", ROOT / "interop/exchange.ts"],
+    ]
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--interop", action="store_true")
+    parser.add_argument(
+        "--generic-adapter",
+        type=Path,
+        action="append",
+        default=[],
+        help="full-read codec using ENTITY_RECORD_SCHEMA (repeatable)",
+    )
     parser.add_argument("--postgres", action="store_true", help="also run against ENTITY_TEST_DSN")
     parser.add_argument(
         "--adapter", type=Path, action="append", default=[], help="executable record codec (repeatable)"
@@ -565,9 +651,11 @@ if __name__ == "__main__":
     semantics(args.interop)
     with tempfile.TemporaryDirectory() as tmp:
         adapters = build(tmp) if args.interop else []
+        generic_tests(tmp, adapters + [[path.resolve()] for path in args.generic_adapter])
         adapters.extend([[path.resolve()] for path in args.adapter])
         wire_tests(adapters)
         for engine in ["sqlite", "postgres"] if args.postgres else ["sqlite"]:
             constraints(engine)
             check_changes(engine)
+            test_migrations.run(database, engine, reject)
             exchange(engine, adapters)

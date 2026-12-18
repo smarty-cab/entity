@@ -25,7 +25,7 @@ Compose modules first, then validate the complete model. No builder or service i
 Read a single UTF-8 JSON value. Reject duplicate names at every level after decoding escapes,
 unknown properties of closed objects, malformed UTF-8 and unpaired surrogates. Names are
 case sensitive. Validate the original tokens before a parser can drop a duplicate or round a number.
-The integer grammar is `-?(0|[1-9][0-9]*)`. Range is −9007199254740991 through 9007199254740991.
+The integer grammar is `0|-?[1-9][0-9]*`. Negative zero is invalid. Range is −9007199254740991 through 9007199254740991.
 A number with a decimal point or exponent is invalid even when numerically integral.
 These rules cover models, changes, records and nested JSON, including untyped documents.
 Use strings for exact fractional values or larger numbers. This is a deliberate restriction of
@@ -68,7 +68,7 @@ A Codex rule identifies a validation rule. The application defines visibility an
 | datetime | Local wall time YYYY-MM-DDTHH:MM without a zone. |
 | timestamp | UTC instant YYYY-MM-DDTHH:MM:SSZ, seconds 00–59. |
 | enum | Exact option value string, excluding U+0000. A label is presentation metadata. |
-| json | Portable JSON stored as compact UTF-8 JSON in TEXT. Compare decoded values. A top-level null always means SQL NULL and requires nullable=true. Nested null remains JSON null. Wrap a domain null in an object to distinguish it from SQL NULL. |
+| json | Portable JSON stored as compact UTF-8 JSON in TEXT with keys in canonical order. Compare decoded values. A top-level null always means SQL NULL and requires nullable=true. Nested null remains JSON null. Wrap a domain null in an object to distinguish it from SQL NULL. |
 
 A json.schema is an inline object. Allowed Draft 2020-12 keywords are type, enum, properties,
 required, additionalProperties (boolean), items, minItems, maxItems, minLength and maxLength.
@@ -114,6 +114,13 @@ calendar values, exact decimals, lengths and nested documents before writing.
   over canonical JSON `[sqlTable, [sqlColumns...], uniqueBoolean]`. For singleton use an empty
   column list and true. Moving unrelated declarations preserves physical names.
 - Enable foreign_keys on every SQLite connection. PostgreSQL requires standard_conforming_strings=on.
+
+## Generated read contracts
+
+`tools/entity.py MODEL --record-schema COLLECTION` emits a closed Draft 2020-12 schema
+for full records. It resolves target IDs and system fields and embeds the allowed JSON
+sub-schemas. Validate raw JSON first. Portable integer and duplicate-key restrictions apply
+even inside unconstrained json values. See [native adapter coverage](../interop/README.md).
 
 ## Compatibility
 

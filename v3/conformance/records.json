@@ -1,7 +1,7 @@
 {
   "valid": [
-    {"id":1,"version":1,"title":"Каталог","fieldsJson":[{"name":"sku","type":"string"}]},
-    {"id":2,"version":2,"title":"お問い合わせ","fieldsJson":[]}
+    {"id":1,"version":1,"title":"Catalog","fieldsJson":[{"name":"sku","type":"string"}]},
+    {"id":2,"version":2,"title":"Contact","fieldsJson":[]}
   ],
   "invalid": [
     {"id":1,"version":1,"title":"Catalog","fieldsJson":[{"name":"sku","Type":"string"}]},

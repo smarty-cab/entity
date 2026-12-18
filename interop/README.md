@@ -7,6 +7,7 @@ Cargo reads the checked-in lock file. A populated cache permits offline builds.
 ```sh
 python3 -m pip install 'jsonschema>=4.22,<5' 'psycopg[binary]>=3.1,<4'
 python3 tools/check.py
+npm ci --prefix interop --ignore-scripts
 python3 tools/check.py --interop
 ENTITY_TEST_DSN='postgresql:///entity_test' python3 tools/check.py --interop --postgres
 ```
@@ -45,3 +46,24 @@ One codec runs a self-check. For multiple codecs the suite exercises all ordered
 
 The [optional starter test](starters.md) separately exercises actual storage drivers, HTTP
 and administrative forms. It requires two externally built binaries and runs outside core CI.
+
+## Generic record exchange
+
+Run `npm ci --prefix interop --ignore-scripts` before --interop. Go and Cargo fetch pinned
+modules on the first build. The ordinary typed forms test remains a separate regression.
+For any collection, generate an offline read contract with
+`python3 tools/entity.py examples/v3/cms.json --record-schema posts > posts.schema.json`.
+Point ENTITY_RECORD_SCHEMA at that trusted file instead of selecting a forms phase.
+Test an independent implementation with `python3 tools/check.py --generic-adapter ./my-codec`.
+The bundled Go, Rust and TypeScript adapters each validate raw input, evaluate the generated
+schema in their own engine and write the result back. Only use generated, local schemas.
+The schema cannot recover duplicate keys or original numeric lexemes from a parsed object.
+
+[Collection vectors](../v3/conformance/collections.json) cover every field type, system
+fields, nullable references, Unicode, calendar limits and nested documents. Each invalid
+case replaces the corresponding keys in the complete input record. An additional test
+removes the ID. The generic mode checks full reads. The typed forms suite also uses SQL.
+
+[Optional starter compatibility](../.github/workflows/starters.yml) runs on manual dispatch
+against the two pinned upstream revisions. A native mismatch fails this job independently
+of the core suite, including when legacy conversion succeeds.

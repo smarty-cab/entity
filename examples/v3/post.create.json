@@ -1,6 +1,6 @@
 {
-  "title": "Первый выпуск",
+  "title": "First release",
   "slug": "first-release",
-  "bodyMd": "## Новости",
+  "bodyMd": "## News",
   "seo": {"noIndex": true}
 }

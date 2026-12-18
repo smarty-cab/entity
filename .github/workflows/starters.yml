@@ -1,0 +1,42 @@
+name: Optional starter compatibility
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  starter-transfer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: fastyrusty/starter
+          ref: 9f242ab2778de8188e117ef03fccabba3a393e4f
+          path: upstream-rust
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: fastygo/laravel-starter
+          ref: ee52da448d77246c08139751eebfc884085e1af2
+          path: upstream-go
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - run: sha256sum -c SHA256SUMS
+      - run: python3 -m pip install 'httpx==0.28.1' 'psycopg[binary]==3.3.10'
+      - run: echo "$(pg_config --bindir)" >> "$GITHUB_PATH"
+      - run: go build -mod=readonly -o site .
+        working-directory: upstream-go
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - run: cargo +1.100.1 build --locked --features laravel-rust/database-postgres,fasty-admin/postgres
+        working-directory: upstream-rust
+        env:
+          CARGO_PROFILE_DEV_DEBUG: '0'
+      - run: python3 interop/starter_exchange.py --rust upstream-rust/target/debug/site --go upstream-go/site --postgres

@@ -1,87 +1,73 @@
 # Entity
 
-Entity — открытая спецификация прикладных данных. Один JSON-документ задаёт коллекции, поля,
-связи и инварианты хранения. Для своей реализации достаточно спецификации и тестовых данных.
-Код SmartyCab, аккаунт и доступ к серверу схем не требуются.
+Entity is an open specification for application data. A JSON document defines collections,
+fields, relationships and storage invariants. Implement it in your own language using the
+specification and fixtures. No SmartyCab account, runtime or schema service is required.
 
-| Версия | Статус | Начать здесь |
+| Version | Status | Resources |
 | --- | --- | --- |
-| v3 | Рабочий проект. Возможны несовместимые изменения | [Спецификация](v3/README.md) · [Схема](v3/application.schema.json) · [Типы](v3/field-types.json) |
-| v2 | Точный снимок контракта из workspace | [Совместимость и отпечатки](v2/README.md) |
-| v1 | Исходный опубликованный контракт | [Схема](v1/application.schema.json) · [Каталог](examples/catalog.json) |
+| v3 | Draft 3, subject to incompatible changes | [Specification](v3/README.md) · [Schema](v3/application.schema.json) · [Types](v3/field-types.json) |
+| v2 | Frozen snapshot from workspace | [Compatibility and fingerprints](v2/README.md) |
+| v1 | Original published contract | [Schema](v1/application.schema.json) · [Catalog](examples/catalog.json) |
 
-[Спецификация v3 на английском](v3/README.md) · [Правила fingerprint и ChangeSet](v3/changeset.md) · [Проверка двух стартеров](interop/starters.md)
+[Agent guide](HARNESS.md) · [Reference vectors](v3/conformance/) · [Cross-language tests](interop/README.md) · [Starter transfer results](interop/starters.md)
 
-## Быстрый старт для разработчика и агента
+## Quick start
 
-[Инструкция для агента](HARNESS.md) · [Контрольные примеры](v3/conformance/) · [Межъязыковой тест](interop/README.md)
-
-Возьмите за основу [CMS](examples/v3/cms.json) или [CRM с каталогом PIM](examples/v3/crm-pim.json).
-Модели независимы от языка и СУБД. Проверка написана на Python 3.10+.
-После установки зависимостей базовый тест работает без сети.
+Start with the [CMS](examples/v3/cms.json) or [CRM and PIM](examples/v3/crm-pim.json).
+The reference tools use Python 3.10+. After installing dependencies the basic suite runs offline.
 
 ```sh
 python3 -m pip install 'jsonschema>=4.22,<5'
 python3 tools/check.py
 python3 tools/entity.py examples/v3/cms.json
 python3 tools/entity.py examples/v3/cms.json --record create posts examples/v3/post.create.json
+python3 tools/entity.py examples/v3/cms.json --record-schema posts
 python3 tools/entity.py examples/v3/cms.json --fingerprint
 python3 tools/changeset.py v3/conformance/model.json v3/conformance/rename.json --revision 0 --sql sqlite
 python3 tools/entity.py examples/v3/cms.json --sql sqlite
 python3 tools/entity.py examples/v3/crm-pim.json --sql postgres
 ```
 
-Команда `--sql` печатает DDL для пустой базы. Команда `--record` принимает режим
-`create`, `patch` или `read`, имя коллекции и путь к JSON. Она проверяет структуру записи
-и разворачивает значения по умолчанию при создании. Ссылочную целостность и уникальность
-проверяет БД. Утилита не подключается к рабочей базе.
+The commands above print previews. The model tool emits DDL for an empty database,
+validates create, patch and read requests and generates a closed full-read JSON Schema.
+Create validation fills defaults. Database constraints enforce uniqueness and references.
 
-В v3 отпечаток модели игнорирует заголовки интерфейса и сохраняет содержимое вложенных JSON.
-ChangeSet описывает явный переход между двумя отпечатками. В комплекте есть безопасное подмножество
-операций, проверка повтора и откат при ошибке. Удаление данных и смена типов в этот проект не входят.
+[ChangeSet](v3/changeset.md) checks the binding and physical schema inside the caller's transaction.
+Operations cover additive changes, explicit renames, limited relaxation and presentation metadata.
+The adapter rejects destructive changes. Draft 2 installations need an explicit binding upgrade.
+Pin the exact contract revision and verify `sha256sum -c SHA256SUMS` from the root.
+File checksums and model identity serve different purposes.
 
-**Совместимость стартеров.** В проверенных версиях Rust и Go поле формы при прямом переносе может
-сменить тип. В PostgreSQL при переходе Rust → Go также выявлена несовместимость идентификатора сессии.
-См. [результаты и адаптер](interop/starters.md). Проверка стартеров запускается отдельно.
-
-Для воспроизводимости закрепите commit и проверьте `sha256sum -c SHA256SUMS` из корня.
-Контрольные суммы относятся к файлам данного снимка. Отпечаток конкретной модели имеет отдельное назначение.
+**Existing starter compatibility.** Direct transfer between the tested Rust and Go builds can
+change the types displayed in the editor. PostgreSQL also exposed incompatible session identifiers
+when transferring from Rust to Go. See the [report and adapter](interop/starters.md).
 
 ## SmartyCab Entity v1
 
-Открытый контракт для описания структуры приложения в JSON. Один документ объединяет источник данных, коллекции, поля и связи. Схема использует JSON Schema Draft 2020-12 и не требует внешних ссылок для валидации.
+The original application schema is a standalone JSON Schema Draft 2020-12 document.
+For editor completion use [the raw schema](https://raw.githubusercontent.com/smarty-cab/entity/main/v1/application.schema.json)
+as the root $schema value. For reproducible downloads replace main with a commit SHA in the
+download URL. Save a local copy for offline use.
 
-- [Схема приложения](v1/application.schema.json)
-- [Пример каталога товаров](examples/catalog.json)
-- [Прямая ссылка для редактора](https://raw.githubusercontent.com/smarty-cab/entity/main/v1/application.schema.json)
+<a id="&#1089;&#1090;&#1088;&#1091;&#1082;&#1090;&#1091;&#1088;&#1072;"></a>
+### Structure
 
-Для подсказок редактора добавьте в корень документа свойство `"$schema": "https://raw.githubusercontent.com/smarty-cab/entity/main/v1/application.schema.json"`. Для автономной сборки сохраните файл схемы локально. Для воспроизводимой загрузки замените `main` в URL скачивания на SHA коммита.
+Version 1 describes a single main SQLite data source. The runtime supplies the database path.
+An application has 1–32 collections of 1–64 fields. Each collection receives an integer id.
 
-## Структура
-
-Версия 1 описывает один источник `main` с драйвером `sqlite`. Путь к базе задаёт исполняющая система. В приложении от 1 до 32 коллекций, в каждой от 1 до 64 полей. Каждая коллекция получает целочисленный первичный ключ `id` автоматически.
-
-| Тип | Представление в записи |
+| Type | Record representation |
 | --- | --- |
-| string | Непустая строка до 255 символов |
-| integer | Целое число от 0 до 2147483647 |
-| decimal | Неотрицательная десятичная строка с двумя знаками после точки. precision задаёт общее число цифр от 3 до 15, scale равен 2 |
-| belongsTo | Положительный ID записи из target, хранится под ключом foreignKey |
+| string | Nonempty string up to 255 characters |
+| integer | Integer from 0 to 2147483647 |
+| decimal | Nonnegative decimal string with two fractional digits. Total precision 3–15 and scale 2 |
+| belongsTo | Positive ID in the target collection, stored under foreignKey |
 
-Свойство `required` по умолчанию равно false. Необязательное значение можно опустить. Например, запись из коллекции products в примере выглядит так.
+The default required flag is false. Optional values may be omitted. An example product is
+`{"title":"Tea","price":"120.00","categoryId":1}`.
 
-```json
-{ "title": "Чай", "price": "120.00", "categoryId": 1 }
-```
+The v1 loader additionally checks case-insensitive name uniqueness, target existence,
+foreign key collisions and the reserved names id, constructor, prototype, rowid and oid.
+The database checks reference existence on write. The basic test suite validates the original catalog.
 
-## Проверка
-
-Схема проверяет форму документа. Загрузчик дополнительно проверяет уникальность имён без учёта регистра, наличие целевых коллекций и отсутствие конфликтов имён полей с id, внешними ключами и служебными именами constructor, prototype, rowid и oid. Существование связанных записей проверяется при записи в БД.
-
-Проверить пример можно локально с установленным пакетом Python jsonschema.
-
-```sh
-python -c "import json, jsonschema; jsonschema.validate(json.load(open('examples/catalog.json')), json.load(open('v1/application.schema.json')))"
-```
-
-Лицензия Apache-2.0. Несовместимые изменения будут выпускаться в отдельном каталоге версии.
+Apache-2.0. Frozen versions retain their original examples and identity rules.

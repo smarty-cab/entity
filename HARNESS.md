@@ -23,7 +23,8 @@ Pin the revision and verify SHA256SUMS against a trusted copy before generation.
 > Validate the model offline. Resolve target key types, reject name collisions and unsupported
 > options before writing code. For a new database, generate one table per collection and join
 > tables for sets. For an existing model, preserve the original snapshot and produce an explicit
-> migration plan. Check the exact source fingerprint, revision and target fingerprint.
+> migration plan. Verify the live database before changing it. Check the exact source fingerprint, revision and target fingerprint.
+> Use currentRevision and currentFingerprint from a replay response when planning the next change.
 > Refuse an unsupported operation before writing. Preserve keys inside JSON documents and sub-schemas.
 > Never infer destructive changes or silently upgrade a pinned release.
 >

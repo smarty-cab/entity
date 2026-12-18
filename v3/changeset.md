@@ -12,7 +12,9 @@ Validate the model first. Make a copy and remove only the following properties.
 | enum option | label |
 | index | false unique |
 
-Keep array order. Preserve every member of schema and default, including names like required,
+Sort index declarations lexicographically by the sequence of logical field names.
+Preserve the order of the fields within each index. Sort enum options by value in Unicode
+scalar order. The presentation layer owns display ordering. Keep all other arrays in order. Preserve every member of schema and default, including names like required,
 title and label. Sort **all** object keys recursively in Unicode scalar order (equivalently,
 lexicographic UTF-8 bytes). No Unicode normalization. Use compact JSON without spaces or a
 trailing newline. Encode strings as JSON.stringify does, with only quote, backslash and control
@@ -23,8 +25,7 @@ base 10 without leading zeros, zero as 0. Encode as UTF-8 without a BOM.
 The fingerprint is `3:` and the lowercase hex SHA-256 of those bytes.
 [The vector](conformance/fingerprint.json) deliberately tests ordering where default JavaScript
 UTF-16 ordering differs. [Python](../tools/entity.py) and [TypeScript](../interop/fingerprint.ts)
-implement the algorithm independently. The TypeScript implementation assumes already validated
-input. This is a model identity. Pin the release separately using SHA256SUMS.
+implement the algorithm independently. The TypeScript CLI validates UTF-8 JSON, model shape and semantic constraints before hashing. This is a model identity. Pin the release separately using SHA256SUMS.
 Keep the [v2 rules](../v2/README.md) for v2 documents.
 
 ## Transition
@@ -40,7 +41,10 @@ python3 tools/changeset.py v3/conformance/model.json v3/conformance/rename.json 
 ```
 
 Use the trusted stored snapshot. Compare baseRevision and fromFingerprint. Apply operations
-sequentially on a copy, validating after each one. Require a changed model and an exact
+sequentially on a copy. Validate consecutive addCollection operations as a group, creating
+all tables in the group before adding PostgreSQL foreign keys. Other operations validate individually.
+This allows mutual targets. Inserting the first rows into a mandatory cycle still needs a separate
+loading strategy because the reference foreign keys are immediate. Require a changed model and an exact
 toFingerprint match before executing SQL. Stage dependent objects in valid order.
 The destination field, table or index definition must satisfy the full application schema.
 
@@ -53,21 +57,51 @@ The destination field, table or index definition must satisfy the full applicati
 | addCollection | collection object. Add its table, relationships and indexes. |
 | addField | collection name and field object. Require nullable, a valid default or manyToMany. A manyToMany creates a through table. Add uniqueness in a separate addIndex step. |
 | addIndex | collection name and index object. A unique index can fail against existing rows. |
-| relaxField | collection and field names with required=false and/or a larger maxLength. Omission still follows the create rules. |
+| relaxField | collection and field names with required=false and/or a larger maxLength. Removing required must actually permit omission via nullable, a default or an empty manyToMany set. |
+| setMetadata | collection, optional field, optional enum option value, and value. Set the collection or field title, or an option label. Pass null to remove. Only metadata-only requests may retain the same fingerprint, and they must change the document. |
 
 The preview prints SQL statements without transaction or journal handling. The reference
 [Python adapter](../tools/changeset.py) accepts sqlite3 and psycopg 3 connections in a dedicated
-database or schema. Call bind(db, app, revision) once immediately after creating tables from
-that model. Binding trusts the supplied snapshot and does not introspect an arbitrary database.
-Use apply(db, change) inside the application's transaction. Commit the outer transaction to
-persist the result. Never execute just the preview as a substitute for applying the contract.
+database or schema. Use an explicit outer transaction for bind, upgrade_binding and apply.
+On SQLite enable foreign_keys before BEGIN. Keep ignore_check_constraints, legacy_alter_table
+and writable_schema off. On PostgreSQL use a trusted schema, standard_conforming_strings=on,
+session_replication_role=origin and a role with TEMP and schema migration privileges. Use
+a dedicated connection without temporary tables or views. Savepoints isolate failed attempts.
+Commit the outer transaction to persist results. Rolling it back discards successful changes too.
 
-The adapter serializes on _entity_state, stores the model and revision, and records an
-idempotencyKey with the SHA-256 of the entire canonical request in _entity_changes. A retry
-with the same key and same body returns the original receipt (revision, fingerprint).
-A different body using that key fails. The revision increments once per accepted transition.
-On failure roll back schema, rows, model and receipt together. SQLite also runs foreign_key_check.
-Both engines support direct renames for this subset. Indexes affected by renames are regenerated.
+Call bind(db, app, revision) once after creating tables from a trusted model. The adapter checks
+each declared table and join table against a fresh projection on the same engine. It compares
+columns, defaults, CHECK constraints, keys, foreign key actions, indexes and additional triggers.
+SQLite inspects sqlite_schema and PRAGMAs against an in-memory database. PostgreSQL locks
+the declared tables and uses a temporary projection in a rolled-back savepoint. The comparison
+is conservative. Handwritten SQL can be rejected even when equivalent. Unrelated tables,
+existing record values, live sequence positions and deployment access policies are outside its scope.
+
+The adapter serializes changes through _entity_state and verifies its revision and snapshot
+checksum. It verifies the catalog before every request including retries, then checks the
+target catalog before advancing state. A checksum detects accidental edits. Restrict write
+access to both journal tables separately. Each accepted request increments the revision once.
+The journal stores the SHA-256 of the complete canonical request. Reusing an idempotency
+key with a different request fails. An exact retry returns the original operation identity
+and a separate live snapshot. For example, replaying the first request after a second change gives
+
+```json
+{"replayed":true,"revision":1,"fingerprint":"3:…","currentRevision":2,"currentFingerprint":"3:…"}
+```
+
+Use currentRevision and currentFingerprint for the next request. A later change can happen
+as soon as the enclosing transaction releases its locks.
+
+## Adopting Draft 2
+
+The Draft 3 reference binding adds a checksum. Sorting options and indexes can also change
+the fingerprint of a Draft 2 model. Keep the old package pinned until explicitly upgrading.
+Back up the database and pass the exact trusted old document and revision to
+`upgrade_binding(db, trusted, revision)` inside a transaction. It compares the complete saved
+document and live schema, retains the revision and historical receipts, and returns the new
+fingerprint. Regenerate pending plans from this identity. A mismatching physical definition
+(for example an enum CHECK with a different value order) requires a reviewed migration first.
+There is no automatic upgrade of v1, v2 or older drafts.
 
 This version intentionally rejects drops, type conversions, changes of ID strategy and enum
 changes requiring replacement of an existing CHECK. These need a separately reviewed data

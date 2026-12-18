@@ -27,10 +27,20 @@ def distinct(pairs):
     return result
 
 
+def integer_literal(raw):
+    check(raw != "-0", "negative zero")
+    return int(raw)
+
+
 def parse(raw):
     if isinstance(raw, bytes):
         raw = raw.decode("utf-8")
-    return json.loads(raw, object_pairs_hook=distinct, parse_constant=lambda x: check(False, x))
+    return json.loads(
+        raw,
+        object_pairs_hook=distinct,
+        parse_int=integer_literal,
+        parse_constant=lambda x: check(False, x),
+    )
 
 
 def load(path):
@@ -113,7 +123,7 @@ def value(f, v):
         return None
     if t == "json":
         Schema(f.get("schema", {})).validate(v)
-        return json.dumps(v, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        return canonical(v).decode("utf-8")
     if t == "ulid":
         check(isinstance(v, str) and re.fullmatch("[0-7][0-9A-HJKMNP-TV-Z]{25}", v), "invalid ULID")
         return v
@@ -285,8 +295,12 @@ def normalized(app):
         for index in c.get("indexes", []):
             if not index.get("unique"):
                 index.pop("unique", None)
+        if "indexes" in c:
+            c["indexes"].sort(key=lambda index: index["fields"])
         for f in c["fields"]:
             f.pop("title", None)
+            if "options" in f:
+                f["options"].sort(key=lambda o: o["value"])
             for key in ("required", "nullable", "unique", "minLength"):
                 if not f.get(key):
                     f.pop(key, None)
@@ -326,6 +340,7 @@ def indexes(c):
 
 def projection(app, engine):
     validate(app)
+    check(engine in ("postgres", "sqlite"), "unsupported database engine")
     pg = engine == "postgres"
     types = REGISTRY["types"]
     number = types["integer"][engine]
@@ -376,7 +391,9 @@ def projection(app, engine):
             if t in ("integer", "money"):
                 col += f" CHECK ({key} BETWEEN -{MAX} AND {MAX})"
             if t == "enum":
-                opts = ", ".join(literal(o["value"]) for o in f["options"])
+                opts = ", ".join(
+                    literal(o["value"]) for o in sorted(f["options"], key=lambda o: o["value"])
+                )
                 col += f" CHECK ({key} IN ({opts}))"
             if t == "belongsTo" and not pg:
                 col += " " + ref
@@ -409,13 +426,18 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", type=Path)
     action = parser.add_mutually_exclusive_group()
+    action.add_argument("--record-schema", metavar="COLLECTION")
     action.add_argument("--fingerprint", action="store_true")
     action.add_argument("--sql", choices=["sqlite", "postgres"])
     action.add_argument("--record", nargs=3, metavar=("MODE", "COLLECTION", "FILE"))
     args = parser.parse_args()
     try:
         app = load(args.model)
-        if args.fingerprint:
+        if args.record_schema:
+            from record_schema import compile_record
+
+            print(json.dumps(compile_record(app, args.record_schema), ensure_ascii=False, indent=2))
+        elif args.fingerprint:
             print(fingerprint(app))
         elif args.sql:
             print(ddl(app, args.sql), end="")

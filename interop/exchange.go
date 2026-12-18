@@ -39,6 +39,9 @@ func main() {
 	if err != nil {
 		os.Exit(2)
 	}
+	if path := os.Getenv("ENTITY_RECORD_SCHEMA"); path != "" {
+		os.Exit(generic(path, raw))
+	}
 	var form any
 	if os.Getenv("ENTITY_EXCHANGE_PHASE") == "after" {
 		var f struct {

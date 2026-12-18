@@ -21,6 +21,15 @@
       "unevaluatedProperties":false,
       "oneOf":[
         {
+          "properties":{
+            "operation":{"const":"setMetadata"},"collection":{"$ref":"#/$defs/name"},
+            "field":{"$ref":"#/$defs/name"},"option":{"type":"string","minLength":1},
+            "value":{"type":["string","null"]}
+          },
+          "required":["collection","value"],
+          "dependentRequired":{"option":["field"]}
+        },
+        {
           "properties":{"operation":{"const":"renameCollection"},"from":{"$ref":"#/$defs/name"},"to":{"$ref":"#/$defs/name"}},
           "required":["from","to"]
         },

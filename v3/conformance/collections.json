@@ -1,0 +1,44 @@
+[
+  {
+    "model": "cms", "collection": "posts",
+    "record": {
+      "id": "01M8Z2F326RMQZTZ6DK2JQADCG",
+      "title": "Research", "slug": "research", "bodyMd": "## Findings", "coverImage": null,
+      "categoryId": "01M8Z2F326RMQZTZ6DK2JQADCH",
+      "tags": ["01M8Z2F326RMQZTZ6DK2JQADCJ"], "status": "published", "featured": true,
+      "publishedAt": "2024-02-29T12:34:56Z", "seo": {"noIndex": false},
+      "createdAt": "2024-02-29T12:00:00Z", "updatedAt": "2024-02-29T12:34:56Z", "version": 2
+    },
+    "invalid": [
+      {"id":"81M8Z2F326RMQZTZ6DK2JQADCG"}, {"title":""}, {"bodyMd":1}, {"categoryId":1},
+      {"tags":["01M8Z2F326RMQZTZ6DK2JQADCJ","01M8Z2F326RMQZTZ6DK2JQADCJ"]},
+      {"tags":[1]}, {"status":"review"}, {"featured":1}, {"publishedAt":"2025-02-29T12:34:56Z"},
+      {"seo":{"noindex":true}}, {"version":0}, {"updatedAt":"2024-02-29T24:00:00Z"}
+    ]
+  },
+  {
+    "model":"crm-pim", "collection":"products",
+    "record":{
+      "id":"01M8Z2F326RMQZTZ6DK2JQADCG","version":1,"sku":"a","name":"Lamp","currency":"EUR",
+      "priceMinor":-1250,"weightKg":"0.500","availableFrom":"2000-02-29","attributes":{"sample":[null,0,true]}
+    },
+    "invalid":[
+      {"currency":"USD"},{"priceMinor":"1.25"},{"priceMinor":9007199254740992},{"weightKg":"0.50"},
+      {"weightKg":"-0.000"},{"availableFrom":"1900-02-29"},{"attributes":{"n":1.25}}
+    ]
+  },
+  {
+    "model":"crm-pim", "collection":"deals",
+    "record":{
+      "id":"01M8Z2F326RMQZTZ6DK2JQADCG","contactId":"01M8Z2F326RMQZTZ6DK2JQADCH",
+      "quantity":1,"appointment":"2024-12-31T23:59","products":[],
+      "createdAt":"2024-02-29T12:00:00Z","updatedAt":"2024-02-29T12:34:56Z"
+    },
+    "invalid":[{"quantity":true},{"appointment":"2024-12-31T23:59Z"},{"appointment":"2024-04-31T10:00"}]
+  },
+  {
+    "model":"crm-pim", "collection":"contacts",
+    "record":{"id":"01M8Z2F326RMQZTZ6DK2JQADCH","companyId":1,"email":"test@example.org"},
+    "invalid":[{"companyId":0},{"companyId":"1"}]
+  }
+]

@@ -1,3 +1,4 @@
+mod generic;
 use serde::{Deserialize, Serialize};
 use std::{
     env,
@@ -57,6 +58,9 @@ macro_rules! exchange {
 }
 
 fn main() -> ExitCode {
+    if let Some(path) = env::var_os("ENTITY_RECORD_SCHEMA") {
+        return generic::exchange(path);
+    }
     if env::var("ENTITY_EXCHANGE_PHASE").as_deref() == Ok("after") {
         exchange!(caption)
     } else {
