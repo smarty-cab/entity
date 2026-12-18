@@ -1,0 +1,40 @@
+{
+  "$schema": "urn:smarty-cab:entity:3:draft",
+  "version": 3,
+  "name": "sales",
+  "collections": [
+    {
+      "name": "companies", "idStrategy": "integer",
+      "fields": [{"name": "name", "type": "string", "minLength": 1}]
+    },
+    {
+      "name": "contacts", "idStrategy": "ulid",
+      "fields": [
+        {"name": "company", "type": "belongsTo", "foreignKey": "companyId", "target": "companies", "onDelete": "restrict"},
+        {"name": "email", "type": "string", "format": "email"}
+      ],
+      "indexes": [{"fields": ["company", "email"], "unique": true}]
+    },
+    {
+      "name": "products", "idStrategy": "ulid", "versioned": true,
+      "fields": [
+        {"name": "sku", "type": "string", "unique": true},
+        {"name": "name", "type": "string"},
+        {"name": "currency", "type": "enum", "required": true, "options": [{"value":"EUR"},{"value":"JPY"}]},
+        {"name": "priceMinor", "type": "money", "currencyField": "currency"},
+        {"name": "weightKg", "type": "decimal", "precision": 10, "scale": 3, "nullable": true},
+        {"name": "availableFrom", "type": "date", "nullable": true},
+        {"name": "attributes", "type": "json", "schema": {"type": "object"}, "default": {}}
+      ]
+    },
+    {
+      "name": "deals", "idStrategy": "ulid", "timestamps": true,
+      "fields": [
+        {"name": "contact", "type": "belongsTo", "target": "contacts", "foreignKey": "contactId", "onDelete": "restrict"},
+        {"name": "products", "type": "manyToMany", "target": "products", "through": "dealProducts"},
+        {"name": "quantity", "type": "integer", "default": 1},
+        {"name": "appointment", "type": "datetime", "nullable": true}
+      ]
+    }
+  ]
+}

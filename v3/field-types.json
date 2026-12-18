@@ -1,0 +1,27 @@
+{
+  "version": 3,
+  "types": {
+    "string":     {"json":"string",  "sqlite":"TEXT",    "postgres":"TEXT",   "rust":"String", "go":"string", "ts":"string",    "codex":{"type":"string"}},
+    "text":       {"json":"string",  "sqlite":"TEXT",    "postgres":"TEXT",   "rust":"String", "go":"string", "ts":"string",    "codex":{"type":"textarea"}},
+    "integer":    {"json":"integer", "sqlite":"INTEGER", "postgres":"BIGINT", "rust":"i64",    "go":"int64",  "ts":"number",    "codex":{"type":"number","rule":"fastygo.codex/integer"}},
+    "decimal":    {"json":"string",  "sqlite":"TEXT",    "postgres":"TEXT",   "rust":"String", "go":"string", "ts":"string",    "codex":{"type":"string"}},
+    "money":      {"json":"integer", "sqlite":"INTEGER", "postgres":"BIGINT", "rust":"i64",    "go":"int64",  "ts":"number",    "codex":{"type":"number","rule":"fastygo.codex/money"}},
+    "boolean":    {"json":"boolean", "sqlite":"INTEGER", "postgres":"BIGINT", "rust":"bool",   "go":"bool",   "ts":"boolean",   "codex":{"type":"boolean"}},
+    "date":       {"json":"string",  "sqlite":"TEXT",    "postgres":"TEXT",   "rust":"String", "go":"string", "ts":"string",    "codex":{"type":"string","ui_hint":"date"}},
+    "datetime":   {"json":"string",  "sqlite":"TEXT",    "postgres":"TEXT",   "rust":"String", "go":"string", "ts":"string",    "codex":{"type":"datetime"}},
+    "timestamp":  {"json":"string",  "sqlite":"TEXT",    "postgres":"TEXT",   "rust":"String", "go":"string", "ts":"string",    "codex":{"type":"datetime"}},
+    "enum":       {"json":"string",  "sqlite":"TEXT",    "postgres":"TEXT",   "rust":"String", "go":"string", "ts":"string",    "codex":{"type":"select"}},
+    "json":       {"json":"value",   "sqlite":"TEXT",    "postgres":"TEXT",   "rust":"serde_json::Value", "go":"json.RawMessage", "ts":"unknown", "codex":{"type":"json"}},
+    "belongsTo":  {"json":"id",      "sqlite":"target",  "postgres":"target", "rust":"Id",     "go":"ID",     "ts":"Id",        "codex":{"type":"relation"}},
+    "manyToMany": {"json":"id[]",    "sqlite":"through", "postgres":"through","rust":"Vec<Id>","go":"[]ID",   "ts":"Id[]",      "codex":{"type":"relation","ui_hint":"many"}}
+  },
+  "formats": {
+    "slug":     {"types":["string"], "codex":{"type":"string","ui_hint":"slug"}},
+    "email":    {"types":["string"], "codex":{"type":"string","ui_hint":"email"}},
+    "url":      {"types":["string"], "codex":{"type":"string","rule":"fastygo.codex/uri"}},
+    "color":    {"types":["string"], "codex":{"type":"string","ui_hint":"color"}},
+    "markdown": {"types":["text"],   "codex":{"type":"markdown"}},
+    "media":    {"types":["string"], "codex":{"type":"string","ui_hint":"image"}},
+    "file":     {"types":["string"], "codex":{"type":"string","ui_hint":"file"}}
+  }
+}

@@ -1,0 +1,124 @@
+[
+  {
+    "name": "id",
+    "type": "string"
+  },
+  {
+    "name": "url",
+    "type": "integer",
+    "format": "url"
+  },
+  {
+    "name": "body",
+    "type": "string",
+    "format": "markdown"
+  },
+  {
+    "name": "date",
+    "type": "date",
+    "default": "2026-02-29"
+  },
+  {
+    "name": "price",
+    "type": "money"
+  },
+  {
+    "name": "amount",
+    "type": "money",
+    "currencyField": "missing"
+  },
+  {
+    "name": "rate",
+    "type": "decimal",
+    "precision": 2,
+    "scale": 3
+  },
+  {
+    "name": "data",
+    "type": "json",
+    "schema": {
+      "$ref": "https://invalid.example/missing"
+    }
+  },
+  {
+    "name": "data",
+    "type": "json",
+    "schema": {
+      "type": "array"
+    },
+    "default": {}
+  },
+  {
+    "name": "active",
+    "type": "boolean",
+    "default": 1
+  },
+  {
+    "name": "label",
+    "type": "string",
+    "default": null
+  },
+  {
+    "name": "status",
+    "type": "enum",
+    "options": [
+      {
+        "value": "a"
+      },
+      {
+        "value": "a"
+      }
+    ]
+  },
+  {
+    "name": "owner",
+    "type": "belongsTo",
+    "target": "forms",
+    "foreignKey": "ownerId",
+    "onDelete": "setNull"
+  },
+  {
+    "name": "owner",
+    "type": "belongsTo",
+    "target": "users",
+    "foreignKey": "ownerId",
+    "onDelete": "cascade"
+  },
+  {
+    "name": "similar",
+    "type": "manyToMany",
+    "target": "forms",
+    "through": "forms"
+  },
+  {
+    "name": "title",
+    "kind": "string"
+  },
+  {
+    "name": "amount",
+    "type": "integer",
+    "required": true,
+    "default": 0
+  },
+  {
+    "name": "doc",
+    "type": "json",
+    "schema": {
+      "type": "bogus"
+    }
+  },
+  {
+    "name": "doc",
+    "type": "json",
+    "default": {
+      "v": [
+        9007199254740993
+      ]
+    }
+  },
+  {
+    "name": "price",
+    "type": "money",
+    "currency": "EUR\n"
+  }
+]

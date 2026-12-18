@@ -1,0 +1,14 @@
+{
+  "valid": [
+    {"id":1,"version":1,"title":"Каталог","fieldsJson":[{"name":"sku","type":"string"}]},
+    {"id":2,"version":2,"title":"お問い合わせ","fieldsJson":[]}
+  ],
+  "invalid": [
+    {"id":1,"version":1,"title":"Catalog","fieldsJson":[{"name":"sku","Type":"string"}]},
+    {"id":1,"version":1,"title":"Catalog","fieldsJson":[{"name":"sku","kind":"string"}]},
+    {"id":1,"version":1,"title":"Catalog","fieldsJson":[{"name":"sku","type":"string","kind":"string"}]},
+    {"id":1,"version":1,"title":"Catalog","fieldsJson":"[]"},
+    {"id":1,"version":1,"title":"Catalog","fieldsJson":[{"name":"sku"}]},
+    {"id":1,"version":1,"title":"Catalog","fieldsJson":null}
+  ]
+}

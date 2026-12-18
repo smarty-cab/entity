@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:smarty-cab:entity:3:draft",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "name", "collections"],
+  "properties": {
+    "$schema": {"const": "urn:smarty-cab:entity:3:draft"},
+    "version": {"const": 3},
+    "name": {"$ref": "#/$defs/name"},
+    "collections": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/collection"}}
+  },
+  "$defs": {
+    "name": {"type": "string", "pattern": "^[a-z][A-Za-z0-9]{0,39}$"},
+    "collection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "idStrategy", "fields"],
+      "properties": {
+        "name": {"$ref": "#/$defs/name"},
+        "title": {"type": "string", "minLength": 1},
+        "idStrategy": {"enum": ["integer", "ulid"]},
+        "timestamps": {"type": "boolean"},
+        "versioned": {"type": "boolean"},
+        "singleton": {"type": "boolean"},
+        "fields": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/field"}},
+        "indexes": {"type": "array", "items": {"$ref": "#/$defs/index"}}
+      }
+    },
+    "index": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fields"],
+      "properties": {
+        "fields": {"type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true, "items": {"$ref": "#/$defs/name"}},
+        "unique": {"type": "boolean"}
+      }
+    },
+    "field": {
+      "type": "object",
+      "required": ["name", "type"],
+      "unevaluatedProperties": false,
+      "properties": {
+        "name": {"$ref": "#/$defs/name"},
+        "title": {"type": "string", "minLength": 1},
+        "type": {"enum": ["string", "text", "integer", "decimal", "money", "boolean", "date", "datetime", "timestamp", "enum", "json", "belongsTo", "manyToMany"]},
+        "required": {"type": "boolean"}
+      },
+      "allOf": [
+        {"not": {"required": ["required", "default"], "properties": {"required": {"const": true}}}},
+        {
+          "if": {"properties": {"type": {"not": {"const": "manyToMany"}}}},
+          "then": {"properties": {"nullable": {"type": "boolean"}, "unique": {"type": "boolean"}}}
+        },
+        {
+          "if": {"properties": {"type": {"not": {"enum": ["belongsTo", "manyToMany"]}}}},
+          "then": {"properties": {"default": true}}
+        },
+        {
+          "if": {"properties": {"type": {"enum": ["string", "text"]}}},
+          "then": {"properties": {
+            "format": {"enum": ["slug", "email", "url", "color", "markdown", "media", "file"]},
+            "minLength": {"type": "integer", "minimum": 0},
+            "maxLength": {"type": "integer", "minimum": 1}
+          }}
+        },
+        {
+          "if": {"properties": {"type": {"const": "decimal"}}},
+          "then": {"required": ["precision", "scale"], "properties": {
+            "precision": {"type": "integer", "minimum": 1, "maximum": 38},
+            "scale": {"type": "integer", "minimum": 0, "maximum": 38}
+          }}
+        },
+        {
+          "if": {"properties": {"type": {"const": "money"}}},
+          "then": {
+            "oneOf": [{"required": ["currency"]}, {"required": ["currencyField"]}],
+            "properties": {
+              "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+              "currencyField": {"$ref": "#/$defs/name"}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"type": {"const": "enum"}}},
+          "then": {"required": ["options"], "properties": {
+            "options": {"type": "array", "minItems": 1, "items": {
+              "type": "object", "additionalProperties": false, "required": ["value"],
+              "properties": {"value": {"type": "string", "minLength": 1}, "label": {"type": "string"}}
+            }}
+          }}
+        },
+        {
+          "if": {"properties": {"type": {"const": "json"}}},
+          "then": {"properties": {"schema": {"type": "object"}}}
+        },
+        {
+          "if": {"properties": {"type": {"const": "belongsTo"}}},
+          "then": {"required": ["target", "foreignKey", "onDelete"], "properties": {
+            "target": {"$ref": "#/$defs/name"},
+            "foreignKey": {"$ref": "#/$defs/name"},
+            "onDelete": {"enum": ["restrict", "cascade", "setNull"]}
+          }}
+        },
+        {
+          "if": {"properties": {"type": {"const": "manyToMany"}}},
+          "then": {"required": ["target", "through"], "properties": {
+            "target": {"$ref": "#/$defs/name"}, "through": {"$ref": "#/$defs/name"}
+          }}
+        }
+      ]
+    }
+  }
+}

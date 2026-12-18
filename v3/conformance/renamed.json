@@ -1,0 +1,17 @@
+{
+  "version": 3,
+  "name": "exchange",
+  "collections": [{
+    "name": "forms", "idStrategy": "integer", "versioned": true,
+    "fields": [
+      {"name": "caption", "type": "string", "unique": true},
+      {"name": "fieldsJson", "type": "json", "schema": {
+        "type": "array",
+        "items": {
+          "type": "object", "additionalProperties": false, "required": ["name", "type"],
+          "properties": {"name": {"type": "string"}, "type": {"type": "string"}}
+        }
+      }}
+    ]
+  }]
+}

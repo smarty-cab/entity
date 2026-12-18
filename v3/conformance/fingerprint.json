@@ -1,0 +1,44 @@
+{
+  "model": {
+    "version": 3,
+    "name": "notes",
+    "collections": [
+      {
+        "name": "notes",
+        "idStrategy": "integer",
+        "fields": [
+          {
+            "name": "state",
+            "type": "enum",
+            "options": [
+              {
+                "value": "draft"
+              }
+            ]
+          },
+          {
+            "name": "data",
+            "type": "json",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                }
+              }
+            },
+            "default": {
+              "required": false,
+              "title": "🌿",
+              "label": "🌍",
+              "": "z",
+              "𐀀": "a"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "canonical": "{\"collections\":[{\"fields\":[{\"name\":\"state\",\"options\":[{\"value\":\"draft\"}],\"type\":\"enum\"},{\"default\":{\"label\":\"🌍\",\"required\":false,\"title\":\"🌿\",\"\":\"z\",\"𐀀\":\"a\"},\"name\":\"data\",\"schema\":{\"properties\":{\"title\":{\"type\":\"string\"}},\"type\":\"object\"},\"type\":\"json\"}],\"idStrategy\":\"integer\",\"name\":\"notes\"}],\"name\":\"notes\",\"version\":3}",
+  "fingerprint": "3:c0680d27bca9c2769d0c01a4f167e4e7d1539af4a63c6519302dbfa444710ddb"
+}

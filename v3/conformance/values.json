@@ -1,0 +1,156 @@
+[
+  {
+    "field": {
+      "type": "ulid"
+    },
+    "valid": [
+      [
+        "01M8Z2F326RMQZTZ6DK2JQADCG",
+        "01M8Z2F326RMQZTZ6DK2JQADCG"
+      ]
+    ],
+    "invalid": [
+      "81M8Z2F326RMQZTZ6DK2JQADCG",
+      "01M8Z2F326RMQZTZ6DK2JQADCI",
+      "1"
+    ]
+  },
+  {
+    "field": {
+      "type": "datetime"
+    },
+    "valid": [
+      [
+        "2024-02-29T10:00",
+        "2024-02-29T10:00"
+      ]
+    ],
+    "invalid": [
+      "2024-02-29T10:00Z",
+      "2024-02-29T10:00:00Z",
+      "2025-02-29T10:00"
+    ]
+  },
+  {
+    "field": {
+      "type": "timestamp"
+    },
+    "valid": [
+      [
+        "2024-02-29T10:00:00Z",
+        "2024-02-29T10:00:00Z"
+      ]
+    ],
+    "invalid": [
+      "2024-02-29T10:00",
+      "2024-02-29T10:00:00+00:00",
+      "2024-02-29T10:00:00"
+    ]
+  },
+  {
+    "field": {
+      "type": "money",
+      "currency": "JPY"
+    },
+    "valid": [
+      [
+        0,
+        0
+      ],
+      [
+        -1,
+        -1
+      ],
+      [
+        9007199254740991,
+        9007199254740991
+      ]
+    ],
+    "invalid": [
+      9007199254740992,
+      1.5,
+      true,
+      "12.50"
+    ]
+  },
+  {
+    "field": {
+      "type": "decimal",
+      "precision": 5,
+      "scale": 2
+    },
+    "valid": [
+      [
+        "-123.45",
+        "-123.45"
+      ],
+      [
+        "0.00",
+        "0.00"
+      ]
+    ],
+    "invalid": [
+      "-0.00",
+      "012.30",
+      "3.1",
+      "1000.00",
+      1.23
+    ]
+  },
+  {
+    "field": {
+      "type": "string",
+      "nullable": true,
+      "minLength": 1,
+      "maxLength": 2
+    },
+    "valid": [
+      [
+        null,
+        null
+      ],
+      [
+        "🌿",
+        "🌿"
+      ]
+    ],
+    "invalid": [
+      "",
+      "abc",
+      1
+    ]
+  },
+  {
+    "field": {
+      "type": "json",
+      "nullable": true
+    },
+    "valid": [
+      [
+        null,
+        null
+      ],
+      [
+        {
+          "key": null
+        },
+        "{\"key\":null}"
+      ],
+      [
+        false,
+        "false"
+      ]
+    ],
+    "invalid": [
+      1.0,
+      {
+        "pos": [
+          1.5
+        ]
+      },
+      [
+        -9007199254740992
+      ]
+    ]
+  }
+]

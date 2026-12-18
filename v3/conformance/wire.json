@@ -1,0 +1,31 @@
+{
+  "valid": [
+    "{\"id\":1,\"version\":1,\"title\":\"ok\",\"fieldsJson\":[{\"name\":\"sku\",\"type\":\"string\"}]}",
+    "{\"id\":9007199254740991,\"version\":9007199254740991,\"title\":\"\\\"abc\\\": 1.0 \\ud83c\\udf3f\",\"fieldsJson\":[{\"name\":\"sku\",\"type\":\"string\"}]}"
+  ],
+  "invalid": [
+    "{\"id\":9007199254740993,\"version\":1,\"title\":\"ok\",\"fieldsJson\":[{\"name\":\"sku\",\"type\":\"string\"}]}",
+    "{\"id\":9007199254740992,\"version\":1,\"title\":\"ok\",\"fieldsJson\":[{\"name\":\"sku\",\"type\":\"string\"}]}",
+    "{\"id\":0,\"version\":1,\"title\":\"ok\",\"fieldsJson\":[{\"name\":\"sku\",\"type\":\"string\"}]}",
+    "{\"id\":-1,\"version\":1,\"title\":\"ok\",\"fieldsJson\":[{\"name\":\"sku\",\"type\":\"string\"}]}",
+    "{\"id\":1,\"id\":1,\"version\":1,\"title\":\"ok\",\"fieldsJson\":[{\"name\":\"sku\",\"type\":\"string\"}]}",
+    "{\"id\":1,\"\\u0069d\":2,\"version\":1,\"title\":\"ok\",\"fieldsJson\":[{\"name\":\"sku\",\"type\":\"string\"}]}",
+    "{\"id\":1.0,\"version\":1,\"title\":\"ok\",\"fieldsJson\":[{\"name\":\"sku\",\"type\":\"string\"}]}",
+    "{\"id\":1e0,\"version\":1,\"title\":\"ok\",\"fieldsJson\":[{\"name\":\"sku\",\"type\":\"string\"}]}",
+    "{\"id\":\"1\",\"version\":1,\"title\":\"ok\",\"fieldsJson\":[{\"name\":\"sku\",\"type\":\"string\"}]}",
+    "{\"id\":1,\"version\":1.0,\"title\":\"ok\",\"fieldsJson\":[{\"name\":\"sku\",\"type\":\"string\"}]}",
+    "{\"id\":1,\"version\":0,\"title\":\"ok\",\"fieldsJson\":[{\"name\":\"sku\",\"type\":\"string\"}]}",
+    "{\"id\":1,\"version\":-1,\"title\":\"ok\",\"fieldsJson\":[{\"name\":\"sku\",\"type\":\"string\"}]}",
+    "{\"id\":1,\"version\":9007199254740992,\"title\":\"ok\",\"fieldsJson\":[{\"name\":\"sku\",\"type\":\"string\"}]}",
+    "{\"id\":1,\"version\":1,\"title\":\"\\ud800\",\"fieldsJson\":[{\"name\":\"sku\",\"type\":\"string\"}]}",
+    "{\"id\":1,\"version\":1,\"title\":\"\\udfff\",\"fieldsJson\":[{\"name\":\"sku\",\"type\":\"string\"}]}",
+    "{\"id\":1,\"version\":1,\"title\":\"\\u0000\",\"fieldsJson\":[{\"name\":\"sku\",\"type\":\"string\"}]}",
+    "{\"id\":1,\"version\":1,\"title\":\"ok\",\"fieldsJson\":[{\"name\":\"other\",\"\\u006eame\":\"sku\",\"type\":\"string\"}]}",
+    "{\"id\":1,\"version\":1,\"title\":\"ok\",\"fieldsJson\":[{\"name\":\"\\ud800\",\"type\":\"string\"}]}",
+    "{\"id\":1,\"version\":1,\"title\":\"ok\",\"fieldsJson\":[{\"name\":\"sku\",\"type\":\"string\"}]} {}",
+    "{\"id\":1,\"version\":1,\"Title\":\"ok\",\"fieldsJson\":[{\"name\":\"sku\",\"type\":\"string\"}]}",
+    "[1,1,\"x\",[]]",
+    "{\"id\":1,\"version\":1,\"title\":\"x\",\"fieldsJson\":[[\"foo\",\"bar\"]]}",
+    "{\"id\":1,\"version\":1,\"title\":\"x\",\"fieldsJson\":[null]}"
+  ]
+}

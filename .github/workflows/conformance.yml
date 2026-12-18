@@ -1,0 +1,36 @@
+name: Entity conformance
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  exchange:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: entity_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d entity_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - run: rustup toolchain install 1.100.1 --profile minimal && rustup override set 1.100.1
+      - run: sha256sum -c SHA256SUMS
+      - run: python3 -m pip install 'jsonschema>=4.22,<5' 'psycopg[binary]>=3.1,<4'
+      - run: python3 tools/check.py --interop --postgres
+        env:
+          ENTITY_TEST_DSN: postgresql://postgres:test@localhost:5432/entity_test

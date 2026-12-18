@@ -1,0 +1,122 @@
+# Entity v3 · portable data model (draft)
+
+The draft identifier is `urn:smarty-cab:entity:3:draft`. Pin a revision and verify its checksums.
+A document is a current snapshot. Connections, change history, access policies, publication,
+forms, routes and public API projections are separate. A collection never grants public access.
+Compose modules first, then validate the complete model. No builder or service is required.
+
+```json
+{
+  "version": 3,
+  "name": "catalog",
+  "collections": [{
+    "name": "products",
+    "idStrategy": "integer",
+    "fields": [{"name":"sku","type":"string","unique":true,"minLength":1}]
+  }]
+}
+```
+
+[CMS](../examples/v3/cms.json) · [CRM and PIM](../examples/v3/crm-pim.json) ·
+[Type registry](field-types.json) · [ChangeSet](changeset.md) · [Conformance](../interop/README.md)
+
+## JSON boundary
+
+Read a single UTF-8 JSON value. Reject duplicate names at every level after decoding escapes,
+unknown properties of closed objects, malformed UTF-8 and unpaired surrogates. Names are
+case sensitive. Validate the original tokens before a parser can drop a duplicate or round a number.
+The integer grammar is `-?(0|[1-9][0-9]*)`. Range is −9007199254740991 through 9007199254740991.
+A number with a decimal point or exponent is invalid even when numerically integral.
+These rules cover models, changes, records and nested JSON, including untyped documents.
+Use strings for exact fractional values or larger numbers. This is a deliberate restriction of
+the portable draft. The [raw wire cases](conformance/wire.json) contain strings to pass verbatim.
+
+## Loading a model
+
+1. Validate [application.schema.json](application.schema.json) using JSON Schema Draft 2020-12,
+   including unevaluatedProperties. Reject unknown versions. Apply the semantic checks below
+   before emitting or executing SQL.
+2. Collect all collections before resolving references. Forward references and cycles are valid.
+   Match targets exactly. Reject case-insensitive collisions within each namespace. Tables and
+   generated through tables share a namespace. Field names and foreignKey names share another
+   within each collection, including id, version, createdAt and updatedAt. Reserve constructor
+   and prototype in both namespaces.
+3. Replace each ASCII uppercase letter by underscore and its lowercase letter in SQL.
+   Quote identifiers. Reject SQL names longer than 63 bytes and physical names oid or rowid.
+   Thus rowId and oId map to row_id and o_id. Table prefixes pg_, sqlite_ and entity_idx_
+   are reserved. The reference engine owns tables beginning with an underscore.
+4. Check the format against the type registry, unique enum values, length bounds,
+   scale ≤ precision, valid default values, JSON schemas and relationship targets.
+   Reject required=true together with any explicit default, including null.
+   Unsupported features must produce an error before changing data.
+
+## Type and value contract
+
+The registry describes SQLite, PostgreSQL, Rust, Go, TypeScript and Codex hints. Resolve Id from
+the target collection. For nullable values use Option, a pointer or a union with null. PATCH
+needs a separate absent state. A format's Codex projection overrides the base projection.
+A Codex rule identifies a validation rule. The application defines visibility and resource mappings.
+
+| Type | Semantics |
+| --- | --- |
+| integer | A portable integer as defined above. |
+| money | Integer minor units. Specify exactly one of currency or currencyField. A currency code consists of three uppercase ASCII letters. A currencyField references a non-null enum in the same collection, either explicitly required or with a valid default. The application maintains the currency catalog and exponent. |
+| decimal | Exact string with optional minus and exactly scale digits after the decimal point. Omit the point for scale zero. At most precision−scale digits before the point, excluding the single zero for values below one in magnitude. Reject extra leading zeros, negative zero and exponents. Stored as TEXT. Numeric ordering requires a decimal comparator. |
+| string, text | Unicode excluding U+0000. Count code points without trimming. Default minLength is zero. format is a semantic hint. |
+| boolean | JSON true or false, SQL 1 or 0. |
+| date | Valid Gregorian YYYY-MM-DD, years 0001 through 9999. |
+| datetime | Local wall time YYYY-MM-DDTHH:MM without a zone. |
+| timestamp | UTC instant YYYY-MM-DDTHH:MM:SSZ, seconds 00–59. |
+| enum | Exact option value string, excluding U+0000. A label is presentation metadata. |
+| json | Portable JSON stored as compact UTF-8 JSON in TEXT. Compare decoded values. A top-level null always means SQL NULL and requires nullable=true. Nested null remains JSON null. Wrap a domain null in an object to distinguish it from SQL NULL. |
+
+A json.schema is an inline object. Allowed Draft 2020-12 keywords are type, enum, properties,
+required, additionalProperties (boolean), items, minItems, maxItems, minLength and maxLength.
+Child schemas are objects. Reject references and other keywords. Check the schema itself,
+then validate every non-null value. Specify required and additionalProperties=false at each
+object boundary to enforce exact keys. See the [exchange model](conformance/model.json).
+
+## Create, patch and read
+
+Flags default to false. User writes exclude system fields. Use the exact name, except
+for belongsTo which uses foreignKey. Reject unknown keys.
+
+| Input | Create | Patch |
+| --- | --- | --- |
+| Omitted | Reject if required. Otherwise take the explicit default, empty manyToMany set, or null if nullable, in that order. Reject if none applies. | Preserve the existing value. |
+| Explicit null | Allowed only if nullable. | Same. |
+| Present | Check type and constraints. | Validate and replace the complete value, including documents and relationship sets. |
+
+Full reads return every field including system fields, nulls and empty sets. Enforce these
+invariants on imports too. DDL is one part of validation. The implementation checks ULIDs,
+calendar values, exact decimals, lengths and nested documents before writing.
+
+## Collections and relationships
+
+- Each collection has a table. idStrategy is explicit. The database issues positive integer IDs.
+  Applications issue canonical ULIDs matching `[0-7][0-9A-HJKMNP-TV-Z]{25}` in full.
+  Preserve IDs during transfer and resynchronize integer sequences after explicit imports.
+- timestamps adds createdAt and updatedAt as UTC timestamps. Set both on creation,
+  then update only updatedAt on writes.
+- versioned adds a positive version starting at 1. Compare the expected version and increment
+  it atomically. Roll back a conflicting write including relation changes. At most one write
+  with the same expected version can succeed for an ID. HTTP If-Match belongs to the adapter.
+- singleton permits zero or one row. A resource assembled from many settings rows is an API projection.
+- belongsTo stores the target key using foreignKey. On parent deletion restrict blocks the delete,
+  cascade deletes dependent rows, setNull clears the reference and requires nullable=true.
+- manyToMany uses a set of IDs. through names a generated table with primary key
+  (source_id, target_id). Deleting either endpoint cascades to the corresponding pairs.
+  To model quantity, order or price, use an explicit collection with two belongsTo fields.
+- Indexes list logical field names in order. Use the underlying foreignKey for belongsTo.
+  The database enforces uniqueness, allowing multiple NULLs. Reject JSON or manyToMany keys,
+  repeated ordered column lists regardless of uniqueness, and a redundant index on a unique field.
+  Explicit indexes use `entity_idx_` followed by the first 24 lowercase hex digits of SHA-256
+  over canonical JSON `[sqlTable, [sqlColumns...], uniqueBoolean]`. For singleton use an empty
+  column list and true. Moving unrelated declarations preserves physical names.
+- Enable foreign_keys on every SQLite connection. PostgreSQL requires standard_conforming_strings=on.
+
+## Compatibility
+
+See [fingerprint and migration rules](changeset.md). Existing starter databases require explicit
+conversion of tag_ids, settings, UTC datetime values and legacy field descriptors. The
+[starter report](../interop/starters.md) documents observed failures on pinned builds.

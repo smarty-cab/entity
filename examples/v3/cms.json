@@ -1,0 +1,51 @@
+{
+  "$schema": "urn:smarty-cab:entity:3:draft",
+  "version": 3,
+  "name": "site",
+  "collections": [
+    {
+      "name": "categories", "idStrategy": "ulid", "timestamps": true,
+      "fields": [
+        {"name": "name", "type": "string", "required": true},
+        {"name": "slug", "type": "string", "format": "slug", "unique": true}
+      ]
+    },
+    {
+      "name": "tags", "idStrategy": "ulid", "timestamps": true,
+      "fields": [{"name": "name", "type": "string", "unique": true}]
+    },
+    {
+      "name": "posts", "idStrategy": "ulid", "timestamps": true, "versioned": true,
+      "fields": [
+        {"name": "title", "type": "string", "required": true, "minLength": 1, "maxLength": 255},
+        {"name": "slug", "type": "string", "format": "slug", "unique": true},
+        {"name": "bodyMd", "type": "text", "format": "markdown", "default": ""},
+        {"name": "coverImage", "type": "string", "format": "media", "nullable": true},
+        {"name": "category", "type": "belongsTo", "foreignKey": "categoryId", "target": "categories", "nullable": true, "onDelete": "setNull"},
+        {"name": "tags", "type": "manyToMany", "target": "tags", "through": "postTags"},
+        {"name": "status", "type": "enum", "options": [{"value":"draft"},{"value":"published"}], "default": "draft"},
+        {"name": "featured", "type": "boolean", "default": false},
+        {"name": "publishedAt", "type": "timestamp", "nullable": true},
+        {"name": "seo", "type": "json", "default": {}, "schema": {
+          "type": "object", "additionalProperties": false,
+          "properties": {"description": {"type": "string"}, "noIndex": {"type": "boolean"}}
+        }}
+      ],
+      "indexes": [{"fields": ["status", "publishedAt"]}]
+    },
+    {
+      "name": "comments", "idStrategy": "ulid", "timestamps": true,
+      "fields": [
+        {"name": "post", "type": "belongsTo", "foreignKey": "postId", "target": "posts", "onDelete": "cascade"},
+        {"name": "body", "type": "text", "minLength": 1}
+      ]
+    },
+    {
+      "name": "settings", "idStrategy": "ulid", "singleton": true, "versioned": true,
+      "fields": [
+        {"name": "siteName", "type": "string"},
+        {"name": "homeUrl", "type": "string", "format": "url"}
+      ]
+    }
+  ]
+}

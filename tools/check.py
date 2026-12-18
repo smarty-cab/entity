@@ -1,0 +1,573 @@
+"""Standalone conformance checks. No builder, starter or network at run time."""
+
+import argparse
+import hashlib
+import itertools
+import json
+import os
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import uuid
+from contextlib import contextmanager
+from copy import deepcopy
+from pathlib import Path
+
+import changeset
+from entity import (
+    MODEL,
+    REGISTRY,
+    ROOT,
+    Schema,
+    ValidationError,
+    canonical,
+    check,
+    ddl,
+    load,
+    normalized,
+    parse,
+    record,
+    validate,
+    value,
+)
+from entity import fingerprint as fingerprint_v3
+
+V2 = ROOT / "v2/conformance"
+V3 = ROOT / "v3/conformance"
+CMS = load(ROOT / "examples/v3/cms.json")
+SALES = load(ROOT / "examples/v3/crm-pim.json")
+MODEL3 = load(V3 / "model.json")
+RECORDS = load(V3 / "records.json")
+
+
+def reject(fn, *args):
+    try:
+        fn(*args)
+    except (ValidationError, ValueError):
+        return
+    raise AssertionError(f"accepted invalid input {args}")
+
+
+def fingerprint(model, algorithm):
+    def normalize(v):
+        if isinstance(v, list):
+            return [normalize(x) for x in v]
+        if isinstance(v, dict):
+            return {k: normalize(x) for k, x in v.items() if not (k == "required" and x is False)}
+        return v
+
+    doc = normalize(model)
+    if algorithm == 2 and doc.get("$schema") == "urn:smarty-cab:entity:2":
+        del doc["$schema"]
+    data = json.dumps(doc, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(data.encode()).hexdigest()
+
+
+def v2():
+    path = ROOT / "v2/application.schema.json"
+    check(
+        hashlib.sha256(path.read_bytes()).hexdigest()
+        == "019fa599981f336917c832d3edacd4809d41b91dd89061de10e66dad498df1af",
+        "v2 changed",
+    )
+    schema = Schema(load(path))
+    for p in (V2 / "valid").glob("*.json"):
+        schema.validate(load(p))
+    for p in (V2 / "invalid").glob("*.json"):
+        reject(schema.validate, load(p))
+    data = load(V2 / "fingerprint-entity2.json")
+    for case in data["fingerprints"]:
+        model = data["models"][case["model"]]
+        check(fingerprint(model, case["algorithm"]) == case["hex"], case)
+    uri = "urn:smarty-cab:entity:2"
+    for case in data["matches"]:
+        model = data["models"][case["model"]]
+        forms = [model]
+        if model.get("$schema", uri) == uri:
+            forms = [dict(model, **{"$schema": uri}), {k: v for k, v in model.items() if k != "$schema"}]
+        saved = case["saved"]
+        match = saved.removeprefix("2:") in [fingerprint(m, 1) for m in forms]
+        check(match == case["match"], case)
+    for t, cases in load(V2 / "entity2-values.json").items():
+        if t == "note":
+            continue
+        field = {"type": t, "options": cases.get("options")}
+        for wire, sql, back in cases["valid"]:
+            check(value(field, wire) == sql and wire == back, t)
+        for wire in cases["invalid"]:
+            reject(value, field, wire)
+
+
+def models():
+    Schema(load(ROOT / "v1/application.schema.json")).validate(load(ROOT / "examples/catalog.json"))
+    v2()
+    Schema.check_schema(MODEL.schema)
+    field = MODEL.schema["$defs"]["field"]
+    check(set(field["properties"]["type"]["enum"]) == set(REGISTRY["types"]), "type drift")
+    formats = next(
+        c["then"]["properties"]["format"]
+        for c in field["allOf"]
+        if "format" in c.get("then", {}).get("properties", {})
+    )
+    check(set(formats["enum"]) == set(REGISTRY["formats"]), "format drift")
+    for app in (CMS, SALES, MODEL3):
+        validate(app)
+    for f in load(V3 / "invalid-fields.json"):
+        doc = deepcopy(MODEL3)
+        doc["collections"][0]["fields"] = [f]
+        reject(validate, doc)
+    for row in load(V3 / "values.json"):
+        for v, expected in row["valid"]:
+            check(value(row["field"], v) == expected, row)
+        for v in row["invalid"]:
+            reject(value, row["field"], v)
+    created = record(CMS, "posts", load(ROOT / "examples/v3/post.create.json"), "create")
+    check(
+        created["tags"] == [] and created["status"] == "draft" and created["categoryId"] is None,
+        "create",
+    )
+    check(record(CMS, "posts", {"categoryId": None}, "patch") == {"categoryId": None}, "patch")
+    for data in [
+        {"categoryId": 1},
+        {"category": None},
+        {"tags": [1]},
+        {"title": ""},
+        {"version": 1},
+        {"title": None},
+        {"seo": {"noindex": True}},
+        {"tags": [None]},
+    ]:
+        reject(record, CMS, "posts", data, "patch")
+    reject(record, SALES, "contacts", {"companyId": 0}, "patch")
+    reject(record, CMS, "posts", {"title": "T"}, "create")
+    for engine in ("postgres", "sqlite"):
+        check(ddl(CMS, engine) == (V3 / f"cms.{engine}.sql").read_text(), "DDL drift " + engine)
+    print("OK v1, frozen v2, v3 models, values and DDL")
+
+
+@contextmanager
+def database(app, engine):
+    if engine == "sqlite":
+        db = sqlite3.connect(":memory:")
+        db.executescript(ddl(app, engine))
+    else:
+        import psycopg
+
+        db = psycopg.connect(os.environ["ENTITY_TEST_DSN"])
+        schema = "entity_test_" + uuid.uuid4().hex
+        db.execute("CREATE SCHEMA " + schema)
+        db.execute("SET LOCAL search_path TO " + schema)
+        db.execute(ddl(app, engine))
+    try:
+        yield db
+    finally:
+        db.rollback()
+        db.close()
+
+
+def conflict(db, sql):
+    errors = (sqlite3.IntegrityError,)
+    if not isinstance(db, sqlite3.Connection):
+        import psycopg
+
+        errors = (psycopg.IntegrityError,)
+    db.execute("SAVEPOINT expected_failure")
+    try:
+        db.execute(sql)
+    except errors:
+        db.execute("ROLLBACK TO SAVEPOINT expected_failure")
+        db.execute("RELEASE SAVEPOINT expected_failure")
+        return
+    raise AssertionError("missing constraint: " + sql)
+
+
+def constraints(engine):
+    stamp = "'2026-12-04T10:00:00Z'"
+    a = "'01M8Z2F326RMQZTZ6DK2JQADCG'"
+    b = "'01M8Z2F326RMQZTZ6DK2JQADCH'"
+    with database(CMS, engine) as db:
+        db.execute(f"INSERT INTO settings(id,site_name,home_url) VALUES ({a},'A','/')")
+        conflict(db, f"INSERT INTO settings(id,site_name,home_url) VALUES ({b},'B','/b')")
+        db.execute(f"INSERT INTO categories VALUES ({a},'A','a',{stamp},{stamp})")
+        db.execute(f"INSERT INTO tags VALUES ({a},'tag',{stamp},{stamp})")
+        db.execute(
+            f"INSERT INTO posts(id,title,slug,category_id,created_at,updated_at) "
+            f"VALUES ({a},'A','a',{a},{stamp},{stamp})"
+        )
+        db.execute(f"INSERT INTO comments VALUES ({a},{a},'comment',{stamp},{stamp})")
+        db.execute(f"INSERT INTO post_tags VALUES ({a},{a})")
+        conflict(db, f"INSERT INTO post_tags VALUES ({a},{a})")
+        check(
+            db.execute("SELECT status,featured,version FROM posts").fetchone() == ("draft", 0, 1),
+            "defaults",
+        )
+        update = "UPDATE posts SET version=version+1 WHERE version=1"
+        check(db.execute(update).rowcount == 1 and db.execute(update).rowcount == 0, "stale write")
+        db.execute("DELETE FROM categories")
+        check(db.execute("SELECT category_id FROM posts").fetchone() == (None,), "setNull")
+        db.execute("DELETE FROM posts")
+        for table in ("comments", "post_tags"):
+            check(db.execute("SELECT * FROM " + table).fetchone() is None, "cascade")
+    with database(SALES, engine) as db:
+        db.execute("INSERT INTO companies(name) VALUES ('Acme')")
+        db.execute(f"INSERT INTO contacts VALUES ({a},1,'a@example.org')")
+        conflict(db, f"INSERT INTO contacts VALUES ({b},1,'a@example.org')")
+        conflict(db, "DELETE FROM companies")
+    print("OK", engine, "constraints and version check")
+
+
+def run_adapter(cmd, raw, valid, phase="before"):
+    proc = subprocess.run(
+        cmd,
+        check=False,
+        input=raw,
+        capture_output=True,
+        timeout=15,
+        env={k: v for k, v in os.environ.items() if k != "ENTITY_TEST_DSN"}
+        | {"ENTITY_EXCHANGE_PHASE": phase},
+    )
+    if not valid:
+        check(proc.returncode == 1, f"{cmd}: expected rejection of {raw!r}, got {proc.returncode}")
+        return
+    check(proc.returncode == 0, proc.stderr)
+    result = parse(proc.stdout)
+    check(canonical(result) == canonical(parse(raw)), f"wire drift: {cmd}")
+    return result
+
+
+def read_wire(raw):
+    return record(MODEL3, "forms", parse(raw), "read")
+
+
+def wire_tests(adapters):
+    wire = load(V3 / "wire.json")
+    for valid in (True, False):
+        key = "valid" if valid else "invalid"
+        cases = [json.dumps(row).encode() for row in RECORDS[key]]
+        cases.extend(raw.encode() for raw in wire[key])
+        if not valid:
+            cases.append(wire["valid"][0].encode().replace(b"ok", b"\xff"))
+        for raw in cases:
+            if valid:
+                read_wire(raw)
+            else:
+                reject(read_wire, raw)
+            for cmd in adapters:
+                run_adapter(cmd, raw, valid)
+    print("OK raw wire literals, key uniqueness, Unicode and numeric limits")
+
+
+def exchange(engine, adapters):
+    field = MODEL3["collections"][0]["fields"][1]
+    change = load(V3 / "rename.json")
+    target = load(V3 / "renamed.json")
+    pairs = itertools.permutations(adapters, 2)
+    if len(adapters) <= 1:
+        codec = adapters[0] if adapters else None
+        pairs = [(codec, codec)]
+    for writer, reader in pairs:
+        with database(MODEL3, engine) as db:
+            changeset.bind(db, MODEL3)
+            for row in RECORDS["valid"]:
+                src = run_adapter(writer, canonical(row), True) if writer else row
+                params = src["id"], src["version"], src["title"], value(field, src["fieldsJson"])
+                marks = ",".join(["?" if engine == "sqlite" else "%s"] * 4)
+                db.execute(f"INSERT INTO forms(id,version,title,fields_json) VALUES ({marks})", params)
+            receipt = changeset.apply(db, change)
+            check(receipt == (1, fingerprint_v3(target)), "wrong receipt")
+            check(changeset.apply(db, change) == receipt, "failed retry")
+            check(
+                parse(db.execute("SELECT model FROM _entity_state").fetchone()[0]) == target,
+                "model drift",
+            )
+            rows = db.execute("SELECT id,version,caption,fields_json FROM forms ORDER BY id").fetchall()
+            for expected, (pk, version, caption, fields) in zip(RECORDS["valid"], rows, strict=True):
+                wire = {"id": pk, "version": version, "caption": caption, "fieldsJson": parse(fields)}
+                record(target, "forms", wire, "read")
+                reject(record, target, "forms", expected, "read")
+                migrated = dict(expected)
+                migrated["caption"] = migrated.pop("title")
+                check(wire == migrated, "migration lost data")
+                if reader:
+                    run_adapter(reader, canonical(wire), True, "after")
+                    run_adapter(reader, canonical(expected), False, "after")
+                    run_adapter(reader, canonical({**expected, "caption": caption}), False, "after")
+    print("OK", engine, "model, SQL and wire rename,", len(adapters), "external codecs")
+
+
+def check_changes(engine):
+    delta = load(V3 / "rename.json")
+    with database(MODEL3, engine) as db:
+        changeset.bind(db, MODEL3)
+        for bad in (
+            {"baseRevision": 1},
+            {"fromFingerprint": "3:" + "f" * 64},
+            {"toFingerprint": "3:" + "e" * 64},
+            {"operations": [{"operation": "dropCollection", "collection": "forms"}]},
+            {
+                "operations": [
+                    {
+                        "operation": "addField",
+                        "collection": "forms",
+                        "field": {"type": "text", "name": "lost"},
+                    }
+                ]
+            },
+        ):
+            reject(changeset.apply, db, {**delta, **bad})
+
+        # Failure after two successful DDL statements must undo both of them.
+        db.execute("INSERT INTO forms(title,fields_json) VALUES ('A','[]'), ('B','[]')")
+        additions = [
+            {
+                "operation": "addField",
+                "collection": "forms",
+                "field": {"type": "integer", "name": "score", "default": 0},
+            },
+            {
+                "operation": "addIndex",
+                "collection": "forms",
+                "index": {"fields": ["score"], "unique": True},
+            },
+        ]
+        target = load(V3 / "renamed.json")
+        target["collections"][0]["fields"].append(additions[0]["field"])
+        target["collections"][0]["indexes"] = [additions[1]["index"]]
+        failing = {
+            **delta,
+            "toFingerprint": fingerprint_v3(target),
+            "operations": delta["operations"] + additions,
+        }
+        if engine == "postgres":
+            import psycopg
+
+            unique_error = psycopg.errors.UniqueViolation
+        else:
+            unique_error = sqlite3.IntegrityError
+        try:
+            changeset.apply(db, failing)
+        except unique_error:
+            pass
+        else:
+            raise AssertionError("expected unique index failure")
+        check(
+            db.execute("SELECT title FROM forms ORDER BY title").fetchall() == [("A",), ("B",)],
+            "rollback",
+        )
+        check(db.execute("SELECT revision FROM _entity_state").fetchone() == (0,), "revision drift")
+        check(db.execute("SELECT count(*) FROM _entity_changes").fetchone() == (0,), "receipt drift")
+        changeset.apply(db, delta)
+        reject(changeset.apply, db, {**delta, "baseRevision": 1})
+        reject(changeset.apply, db, {**delta, "idempotencyKey": "stale"})
+
+    ops = [
+        {"operation": "renameCollection", "from": "companies", "to": "firms"},
+        {"operation": "renameForeignKey", "collection": "contacts", "from": "companyId", "to": "firmId"},
+        {"operation": "renameField", "collection": "contacts", "from": "company", "to": "firm"},
+        {"operation": "renameField", "collection": "products", "from": "currency", "to": "isoCode"},
+        {"operation": "renameThrough", "collection": "deals", "from": "dealProducts", "to": "lines"},
+        {
+            "operation": "addCollection",
+            "collection": {
+                "name": "groups",
+                "idStrategy": "integer",
+                "fields": [
+                    {
+                        "name": "label",
+                        "type": "string",
+                        "maxLength": 20,
+                        "required": True,
+                        "nullable": True,
+                    }
+                ],
+            },
+        },
+        {
+            "operation": "relaxField",
+            "collection": "groups",
+            "field": "label",
+            "required": False,
+            "maxLength": 40,
+        },
+        {
+            "operation": "addField",
+            "collection": "firms",
+            "field": {"name": "notes", "type": "text", "default": "a';b"},
+        },
+        {
+            "operation": "addField",
+            "collection": "firms",
+            "field": {
+                "name": "groups",
+                "type": "manyToMany",
+                "through": "firmGroups",
+                "target": "groups",
+            },
+        },
+        {"operation": "addIndex", "collection": "firms", "index": {"fields": ["notes"]}},
+    ]
+    target = deepcopy(SALES)
+    for op in ops:
+        changeset.step(target, op)
+    check(target["collections"][2]["fields"][3]["currencyField"] == "isoCode", "currency reference")
+    delta = {
+        **delta,
+        "fromFingerprint": fingerprint_v3(SALES),
+        "toFingerprint": fingerprint_v3(target),
+        "operations": ops,
+    }
+    with database(SALES, engine) as db:
+        changeset.bind(db, SALES)
+        db.execute("INSERT INTO companies(name) VALUES ('A')")
+        db.execute("INSERT INTO contacts VALUES ('01M8Z2F326RMQZTZ6DK2JQADCG',1,'a@example.com')")
+        changeset.apply(db, delta)
+        db.execute("INSERT INTO groups(label) VALUES ('local')")
+        db.execute("INSERT INTO firm_groups VALUES(1,1)")
+        check(
+            db.execute("SELECT notes FROM firms JOIN contacts ON firms.id=contacts.firm_id").fetchone()
+            == ("a';b",),
+            "backfill",
+        )
+        conflict(db, "DELETE FROM firms")
+        db.execute("SELECT source_id FROM lines")
+    print("OK", engine, "atomic ChangeSet, retries and rollback")
+
+
+def cli_cases():
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "input.json"
+        for field, message in [
+            ({"type": "json", "schema": {"type": "bogus"}}, "invalid schema"),
+            ({"type": "text", "default": chr(0xD800)}, "surrogate"),
+        ]:
+            model = deepcopy(MODEL3)
+            model["collections"][0]["fields"] = [{"name": "data", **field}]
+            path.write_text(json.dumps(model))
+            p = subprocess.run(
+                [sys.executable, ROOT / "tools/entity.py", path],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            check(p.returncode == 2 and message in p.stderr and "Traceback" not in p.stderr, p.stderr)
+
+    importer = [sys.executable, ROOT / "interop/legacy_fields.py"]
+    raw = b'[{"name":"minutes","kind":"number","meta":{"kind":"x"}}]'
+    translated = subprocess.run(importer, check=True, input=raw, capture_output=True).stdout
+    check(
+        parse(translated) == [{"name": "minutes", "type": "number", "meta": {"kind": "x"}}],
+        "legacy rename",
+    )
+    check(
+        parse(
+            subprocess.run(
+                [*importer, "--to-legacy-go"], check=True, input=translated, capture_output=True
+            ).stdout
+        )
+        == parse(raw),
+        "legacy reverse",
+    )
+    for bad in [b'[{"type":"x","kind":"x"}]', b'[{"kind":"a","kind":"b"}]', b'[{"Kind":"x"}]']:
+        res = subprocess.run(importer, input=bad, check=False, capture_output=True)
+        check(res.returncode == 2 and not res.stdout, "ambiguous legacy import")
+
+
+def semantics(interop):
+    Schema.check_schema(changeset.CHANGE.schema)
+    vector = load(V3 / "fingerprint.json")
+    model = vector["model"]
+    check(canonical(normalized(model)).decode() == vector["canonical"], "canonical bytes")
+    check(fingerprint_v3(model) == vector["fingerprint"], "wrong v3 hash")
+    for edit in ({"unique": True}, {"nullable": True}, {"default": "draft"}, {"required": True}):
+        changed = deepcopy(model)
+        changed["collections"][0]["fields"][0].update(edit)
+        check(fingerprint_v3(changed) != vector["fingerprint"], "ignored semantic change")
+    other = deepcopy(model)
+    other["$schema"] = MODEL.schema["$id"]
+    c = other["collections"][0]
+    c.update(title="Label", indexes=[], timestamps=False, singleton=False, versioned=False)
+    c["fields"][0].update(title="State", nullable=False, unique=False, required=False)
+    c["fields"][0]["options"][0]["label"] = "Draft"
+    check(fingerprint_v3(other) == vector["fingerprint"], "UI changed v3 binding")
+    if interop:
+        for doc in [model, other, CMS, SALES, MODEL3, load(V3 / "renamed.json")]:
+            output = subprocess.run(
+                ["node", ROOT / "interop/fingerprint.ts"],
+                input=canonical(doc),
+                check=True,
+                capture_output=True,
+            )
+            check(output.stdout.decode().strip() == fingerprint_v3(doc), "TypeScript fingerprint drift")
+        print("OK Python / TypeScript v3 fingerprints")
+    for key in ("title", "required", "label"):
+        changed = deepcopy(model)
+        del changed["collections"][0]["fields"][1]["default"][key]
+        check(fingerprint_v3(changed) != vector["fingerprint"], "lost JSON default key")
+    changed = deepcopy(model)
+    del changed["collections"][0]["fields"][1]["schema"]["properties"]["title"]
+    check(fingerprint_v3(changed) != vector["fingerprint"], "lost schema key")
+    for id_name in ("rowId", "oId"):
+        doc = deepcopy(SALES)
+        doc["collections"][1]["fields"][0]["foreignKey"] = id_name
+        validate(doc)
+    doc = deepcopy(SALES)
+    curr = doc["collections"][2]["fields"][2]
+    del curr["required"]
+    reject(validate, doc)
+    curr["default"] = "EUR"
+    validate(doc)
+    check(
+        record(doc, "products", {"sku": "A", "name": "x", "priceMinor": 1}, "create")["currency"]
+        == "EUR",
+        "currency",
+    )
+    doc = deepcopy(CMS)
+    posts = doc["collections"][2]
+    posts["indexes"].append({"fields": ["title"]})
+    sql = changeset.projection(doc, "sqlite")["indices"]
+    posts["indexes"].reverse()
+    doc["collections"].reverse()
+    check(sql == changeset.projection(doc, "sqlite")["indices"], "unstable index name")
+    posts["indexes"].append({"fields": ["title"], "unique": True})
+    reject(validate, doc)
+
+
+def build(tmp):
+    target = Path(tmp)
+    go = target / "exchange-go"
+    subprocess.run(["go", "build", "-o", go, ROOT / "interop/exchange.go"], check=True)
+    subprocess.run(
+        [
+            "cargo",
+            "build",
+            "--locked",
+            "--manifest-path",
+            ROOT / "interop/rust/Cargo.toml",
+            "--target-dir",
+            target,
+        ],
+        check=True,
+    )
+    return [[go], [target / "debug/entity-exchange"], ["node", ROOT / "interop/exchange.ts"]]
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--interop", action="store_true")
+    parser.add_argument("--postgres", action="store_true", help="also run against ENTITY_TEST_DSN")
+    parser.add_argument(
+        "--adapter", type=Path, action="append", default=[], help="executable record codec (repeatable)"
+    )
+    args = parser.parse_args()
+    models()
+    cli_cases()
+    semantics(args.interop)
+    with tempfile.TemporaryDirectory() as tmp:
+        adapters = build(tmp) if args.interop else []
+        adapters.extend([[path.resolve()] for path in args.adapter])
+        wire_tests(adapters)
+        for engine in ["sqlite", "postgres"] if args.postgres else ["sqlite"]:
+            constraints(engine)
+            check_changes(engine)
+            exchange(engine, adapters)
