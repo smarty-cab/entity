@@ -41,7 +41,9 @@ and runtime integrations stay outside Entity.
 ## Applying the example policies
 
 These are sample policies for these five models. Pin them separately from Entity fingerprints.
-The [reference module](../../../tools/cabinet_rules.py) runs without a builder. A port can use
+The [rule document](rules.json) selects policies by model, collection and record key.
+The [working draft](../../../rules/) defines binding and evaluation. The
+[reference module](../../../tools/cabinet_rules.py) runs without a builder. A port can use
 the [field cases](field-cases.json) and [relationship tests](../../../tools/test_cabinets.py).
 
 1. Validate the model. Use `cabinet_rules.write(app, collection, input, current=None)` for a

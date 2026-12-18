@@ -119,3 +119,20 @@ Destructive operations such as dropCollection, dropField and type or idStrategy 
 reserved for v3.1, together with explicit data-migration plans, and will not break v3.0
 compatibility. Application bindings outside Entity, including older
 API clients, need their own versioned migration or projection. Opening a model never upgrades it.
+
+## SQLite integer storage
+
+Always pin the implementation revision alongside the model fingerprint. The SQLite projection
+now checks the stored type for every non-null integer, money and version. New journal tables
+also constrain revision values. A database built with weaker column checks can fail catalog
+verification even when the logical model has stayed identical. This failure is intentional.
+
+Keep the old adapter available for existing deployments. For an explicit upgrade, stop writes,
+back up the database and verify its binding against the pinned adapter. Audit all affected columns
+and journal revisions with `WHERE col IS NOT NULL AND typeof(col) <> 'integer'` and validate
+their ranges. Resolve invalid values before transfer. Never round fractional values silently.
+Rebuild using the new projection in a separate database. Preserve row IDs, sequences, foreign
+keys, join rows, application metadata, the verified revision, checksum and operation receipts.
+Check the logical export, foreign_key_check, integrity_check, catalog and historical replay
+before switching databases. Retain the original for rollback. Neither opening a model nor
+applying an unrelated ChangeSet performs this rebuild.

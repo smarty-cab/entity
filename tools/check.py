@@ -17,7 +17,9 @@ from pathlib import Path
 import cabinet_rules
 import changeset
 import test_cabinets
+import test_concurrency
 import test_migrations
+import test_portability
 from entity import (
     MODEL,
     REGISTRY,
@@ -89,7 +91,10 @@ def v2():
         model = data["models"][case["model"]]
         forms = [model]
         if model.get("$schema", uri) == uri:
-            forms = [dict(model, **{"$schema": uri}), {k: v for k, v in model.items() if k != "$schema"}]
+            forms = [
+                dict(model, **{"$schema": uri}),
+                {k: v for k, v in model.items() if k != "$schema"},
+            ]
         saved = case["saved"]
         match = saved.removeprefix("2:") in [fingerprint(m, 1) for m in forms]
         check(match == case["match"], case)
@@ -377,7 +382,12 @@ def check_changes(engine):
 
     ops = [
         {"operation": "renameCollection", "from": "companies", "to": "firms"},
-        {"operation": "renameForeignKey", "collection": "contacts", "from": "companyId", "to": "firmId"},
+        {
+            "operation": "renameForeignKey",
+            "collection": "contacts",
+            "from": "companyId",
+            "to": "firmId",
+        },
         {"operation": "renameField", "collection": "contacts", "from": "company", "to": "firm"},
         {"operation": "renameField", "collection": "products", "from": "currency", "to": "isoCode"},
         {"operation": "renameThrough", "collection": "deals", "from": "dealProducts", "to": "lines"},
@@ -532,7 +542,17 @@ def semantics(interop):
         check(fingerprint_v3(doc) == fingerprint_v3(load(ROOT / case["model"])), case)
         permutations.append(doc)
     if interop:
-        for doc in [model, other, CMS, SALES, ordered, shuffled, MODEL3, load(V3 / "renamed.json"), *permutations]:
+        for doc in [
+            model,
+            other,
+            CMS,
+            SALES,
+            ordered,
+            shuffled,
+            MODEL3,
+            load(V3 / "renamed.json"),
+            *permutations,
+        ]:
             output = subprocess.run(
                 ["node", ROOT / "interop/fingerprint.ts"],
                 input=canonical(doc),
@@ -582,10 +602,18 @@ def semantics(interop):
     reject(validate, doc)
 
 
-def generic_tests(tmp, adapters):
+def run_contract(adapters, direct, model, name, mode, schema, raw, valid, expected=None):
+    for cmd in adapters:
+        run_adapter(cmd, raw, valid, schema=schema, expected=expected)
+    for cmd in direct:
+        run_adapter([*cmd, model, name, mode], raw, valid, expected=expected)
+
+
+def generic_tests(tmp, adapters, direct):
     seen = set()
     for case in load(V3 / "collections.json"):
-        model = load(ROOT / "examples/v3" / (case["model"] + ".json"))
+        source = ROOT / "examples/v3" / (case["model"] + ".json")
+        model = load(source)
         name = case["collection"]
         schema = compile_record(model, name)
         Schema.check_schema(schema)
@@ -595,14 +623,12 @@ def generic_tests(tmp, adapters):
         good = case["record"]
         record(model, name, good, "read")
         Schema(schema).validate(good)
-        for cmd in adapters:
-            run_adapter(cmd, canonical(good), True, schema=path)
+        run_contract(adapters, direct, source, name, "read", path, canonical(good), True)
         if name == "products":
             raw = canonical(good)
             for literal in [b"-0", b"1.0", b"1e0", b"9007199254740993"]:
                 malformed = raw.replace(b"-1250", literal)
-                for cmd in adapters:
-                    run_adapter(cmd, malformed, False, schema=path)
+                run_contract(adapters, direct, source, name, "read", path, malformed, False)
         bad = [{**good, **patch} for patch in case["invalid"]]
         bad.append({k: v for k, v in good.items() if k != "id"})
         for row in bad:
@@ -611,16 +637,19 @@ def generic_tests(tmp, adapters):
                 type(v) is float or (type(v) is int and abs(v) > 2**53 - 1) for v in flatten(row)
             ):
                 reject(Schema(schema).validate, row)
-            for cmd in adapters:
-                run_adapter(cmd, json.dumps(row).encode(), False, schema=path)
+            run_contract(adapters, direct, source, name, "read", path, json.dumps(row).encode(), False)
     check(seen == set(REGISTRY["types"]), "missing field type in exchange fixtures")
     print("OK all 13 types, CMS/CRM/PIM closed read schemas,", len(adapters), "external codecs")
 
 
-def write_tests(tmp, adapters):
+def write_tests(tmp, adapters, direct):
     vectors = load(V3 / "writes.json")
     models = {m: load(ROOT / "examples/v3" / (m + ".json")) for m in ("cms", "crm-pim")}
     models.update(vectors["models"])
+    sources = {}
+    for label, model in models.items():
+        sources[label] = Path(tmp) / (label + ".entity.json")
+        sources[label].write_bytes(canonical(model))
     contracts = {}
     modes = set()
     for case in vectors["cases"]:
@@ -638,8 +667,17 @@ def write_tests(tmp, adapters):
         else:
             expected = None
             reject(record, model, name, case["input"], mode)
-        for cmd in adapters:
-            run_adapter(cmd, raw, case["valid"], schema=contracts[key], expected=expected)
+        run_contract(
+            adapters,
+            direct,
+            sources[case["model"]],
+            name,
+            mode,
+            contracts[key],
+            raw,
+            case["valid"],
+            expected,
+        )
     check(modes == {"create", "patch"}, "missing write mode")
     print(
         "OK",
@@ -679,7 +717,7 @@ def cabinet_fields(app, cases, snapshot, adapters, tmp):
     return count
 
 
-def cabinets(engines, adapters, interop, tmp):
+def cabinets(engines, adapters, interop, tmp, direct):
     """Reference cabinet models: validation, DDL, bind with drift check, fingerprints and read codecs."""
     from catalog import table_names, verify
 
@@ -695,6 +733,7 @@ def cabinets(engines, adapters, interop, tmp):
         snapshot = {name: [sample_record(c, collections)] for name, c in collections.items()}
         cabinet_rules.check_snapshot(app, snapshot)
         test_cabinets.graph(app, snapshot, reject)
+        test_portability.roundtrip(database, app, snapshot, "postgres" in engines)
         fields += cabinet_fields(app, cases.pop(app["name"]), snapshot, adapters, tmp)
         for engine in engines:
             ddl(app, engine)
@@ -702,11 +741,16 @@ def cabinets(engines, adapters, interop, tmp):
                 changeset.bind(db, app)
                 verify(db, app, engine)
                 if engine == "sqlite":
-                    names = {r[0] for r in db.execute("SELECT name FROM main.sqlite_schema WHERE type='table'")}
+                    names = {
+                        r[0]
+                        for r in db.execute("SELECT name FROM main.sqlite_schema WHERE type='table'")
+                    }
                 else:
                     names = {
                         r[0]
-                        for r in db.execute("SELECT tablename FROM pg_tables WHERE schemaname=current_schema()")
+                        for r in db.execute(
+                            "SELECT tablename FROM pg_tables WHERE schemaname=current_schema()"
+                        )
                     }
                 names -= {"sqlite_sequence", "_entity_state", "_entity_changes"}
                 check(names == set(table_names(app)), f"missing tables for {path.name} on {engine}")
@@ -728,7 +772,7 @@ def cabinets(engines, adapters, interop, tmp):
                     output.stdout.decode().strip() == fingerprint_v3(doc),
                     "TypeScript fingerprint drift " + path.name,
                 )
-        if adapters:
+        if adapters or direct:
             for c in app["collections"]:
                 schema = compile_record(app, c["name"])
                 Schema.check_schema(schema)
@@ -737,9 +781,17 @@ def cabinets(engines, adapters, interop, tmp):
                 row = snapshot[c["name"]][0]
                 check(record(app, c["name"], row, "read") == row, (path.name, c["name"]))
                 Schema(schema).validate(row)
-                for cmd in adapters:
-                    run_adapter(cmd, canonical(row), True, schema=out)
-                    run_adapter(cmd, canonical({**row, "unexpectedKey": 1}), False, schema=out)
+                run_contract(adapters, direct, path, c["name"], "read", out, canonical(row), True)
+                run_contract(
+                    adapters,
+                    direct,
+                    path,
+                    c["name"],
+                    "read",
+                    out,
+                    canonical({**row, "unexpectedKey": 1}),
+                    False,
+                )
                 reads += 1
     check(not cases, "untested cabinet cases")
     print("OK", fields, "cabinet field vectors,", len(adapters), "external codecs")
@@ -747,8 +799,18 @@ def cabinets(engines, adapters, interop, tmp):
         "OK 5 reference cabinet models, validation, DDL, bind and drift check on",
         ", ".join(engines) + ("; Python / TypeScript fingerprints" if interop else ""),
     )
-    if adapters:
-        print("OK", reads, "cabinet collection read schemas,", len(adapters), "external codecs")
+    if adapters or direct:
+        print(
+            "OK",
+            reads,
+            "cabinet collection reads,",
+            len(adapters),
+            "schema codecs,",
+            len(direct),
+            "direct model codecs",
+        )
+    if "postgres" in engines:
+        print("OK five cabinet snapshots SQLite -> PostgreSQL -> SQLite")
 
 
 def sample_record(c, collections):
@@ -776,7 +838,9 @@ def sample_record(c, collections):
     for f in c["fields"]:
         t = f["type"]
         key = f.get("foreignKey", f["name"])
-        if t == "belongsTo" and (f["target"] == c["name"] or (c["name"] == "menuItems" and f.get("nullable"))):
+        if t == "belongsTo" and (
+            f["target"] == c["name"] or (c["name"] == "menuItems" and f.get("nullable"))
+        ):
             row[key] = None
         elif f["name"] == "href" or f.get("format") == "url":
             row[key] = "https://example.org/"
@@ -839,6 +903,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--interop", action="store_true")
     parser.add_argument(
+        "--model-adapter",
+        type=Path,
+        action="append",
+        default=[],
+        help="read a validated model directly (repeatable)",
+    )
+    parser.add_argument(
         "--generic-adapter",
         type=Path,
         action="append",
@@ -854,22 +925,30 @@ if __name__ == "__main__":
     cli_cases()
     semantics(args.interop)
     test_cabinets.bounds(args.interop, reject)
+    test_cabinets.rule_contract(reject)
+    test_portability.sqlite_storage(database, conflict)
+    test_portability.generated(database, args.postgres, reject)
     with tempfile.TemporaryDirectory() as tmp:
         adapters = build(tmp) if args.interop else []
         generic = adapters + [[path.resolve()] for path in args.generic_adapter]
-        generic_tests(tmp, generic)
-        write_tests(tmp, generic)
+        direct = [["node", ROOT / "interop/direct.mjs"]] if args.interop else []
+        direct.extend([[path.resolve()] for path in args.model_adapter])
+        generic_tests(tmp, generic, direct)
+        write_tests(tmp, generic, direct)
         adapters.extend([[path.resolve()] for path in args.adapter])
         cabinets(
             ["sqlite", "postgres"] if args.postgres else ["sqlite"],
             generic,
             args.interop,
             tmp,
+            direct,
         )
-        wire_tests(adapters)
+        wire_tests(adapters + [[*cmd, V3 / "model.json", "forms", "read"] for cmd in direct])
         for engine in ["sqlite", "postgres"] if args.postgres else ["sqlite"]:
             constraints(engine)
             test_cabinets.sql(database, engine, conflict, reject)
             check_changes(engine)
             test_migrations.run(database, engine, reject)
             exchange(engine, adapters)
+            test_portability.longevity(database, engine)
+            test_concurrency.run(engine)

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type":"object", "additionalProperties":false, "required":["formats","models"],
+  "properties":{
+    "formats":{"type":"object","propertyNames":{"enum":["url","email","slug","color"]},"additionalProperties":{"$ref":"#/$defs/policy"}},
+    "models":{"type":"object","minProperties":1,"propertyNames":{"$ref":"#/$defs/key"},
+      "additionalProperties":{"type":"object","propertyNames":{"$ref":"#/$defs/key"},
+        "additionalProperties":{"type":"array","items":{"$ref":"#/$defs/rule"},"uniqueItems":true}}}
+  },
+  "$defs":{
+    "key":{"type":"string","pattern":"^[a-z][a-zA-Z0-9]{0,39}$"},
+    "policy":{"enum":["url","href","email","slug","color","nonnegativeDecimal","positiveDecimal"]},
+    "rule":{
+      "type":"object","required":["op"],"unevaluatedProperties":false,
+      "oneOf":[
+        {"required":["key","policy"],"properties":{"op":{"const":"value"},"key":{"$ref":"#/$defs/key"},"policy":{"$ref":"#/$defs/policy"},"eachProperty":{"$ref":"#/$defs/key"}}},
+        {"required":["keys"],"properties":{"op":{"const":"exactlyOne"},"keys":{"type":"array","minItems":2,"uniqueItems":true,"items":{"$ref":"#/$defs/key"}}}},
+        {"required":["left","right"],"properties":{"op":{"const":"lte"},"left":{"$ref":"#/$defs/key"},"right":{"$ref":"#/$defs/key"}}},
+        {"required":["key"],"properties":{"op":{"const":"acyclic"},"key":{"$ref":"#/$defs/key"}}},
+        {"required":["key","local","remote"],"properties":{"op":{"const":"same"},"key":{"$ref":"#/$defs/key"},"local":{"$ref":"#/$defs/key"},"remote":{"$ref":"#/$defs/key"}}},
+        {"required":["key","remote","value"],"properties":{"op":{"const":"targetIs"},"key":{"$ref":"#/$defs/key"},"remote":{"$ref":"#/$defs/key"},"value":{"type":"string"}}}
+      ]
+    }
+  }
+}

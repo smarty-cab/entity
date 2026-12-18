@@ -1,0 +1,52 @@
+{
+  "formats": {"url":"url", "email":"email", "slug":"slug", "color":"color"},
+  "models": {
+    "starterCms": {
+      "categories": [{"op":"acyclic","key":"parentId"}],
+      "pages": [{"op":"acyclic","key":"parentId"}],
+      "productCategories": [{"op":"acyclic","key":"parentId"}],
+      "products": [{"op":"value","key":"weightKg","policy":"nonnegativeDecimal"}],
+      "comments": [
+        {"op":"acyclic","key":"parentId"},
+        {"op":"same","key":"parentId","local":"postId","remote":"postId"}
+      ],
+      "menuItems": [
+        {"op":"value","key":"href","policy":"href"},
+        {"op":"exactlyOne","keys":["href","pageId","postId","categoryId"]},
+        {"op":"acyclic","key":"parentId"},
+        {"op":"same","key":"parentId","local":"menuId","remote":"menuId"}
+      ]
+    },
+    "linktreeInvites": {
+      "profiles": [
+        {"op":"acyclic","key":"invitedById"},
+        {"op":"value","key":"social","eachProperty":"url","policy":"url"}
+      ],
+      "invites": [
+        {"op":"acyclic","key":"parentInviteId"},
+        {"op":"lte","left":"usedCount","right":"maxUses"}
+      ]
+    },
+    "modularCrm": {
+      "deals": [
+        {"op":"same","key":"stageId","local":"pipelineId","remote":"pipelineId"},
+        {"op":"targetIs","key":"pipelineId","remote":"kind","value":"sales"}
+      ],
+      "chatMessages": [
+        {"op":"acyclic","key":"replyToId"},
+        {"op":"same","key":"replyToId","local":"channelId","remote":"channelId"}
+      ]
+    },
+    "restaurantPim": {
+      "menuCategories": [{"op":"acyclic","key":"parentId"}],
+      "modifierGroups": [{"op":"lte","left":"minSelect","right":"maxSelect"}],
+      "ingredients": [
+        {"op":"value","key":"stock","policy":"nonnegativeDecimal"},
+        {"op":"value","key":"reorderLevel","policy":"nonnegativeDecimal"}
+      ],
+      "recipeItems": [{"op":"value","key":"quantity","policy":"positiveDecimal"}],
+      "dishes": [{"op":"value","key":"portion","policy":"positiveDecimal"}]
+    },
+    "smarthomeHomelab": {}
+  }
+}

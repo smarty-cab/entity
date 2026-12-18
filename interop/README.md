@@ -13,7 +13,9 @@ ENTITY_TEST_DSN='postgresql:///entity_test' python3 tools/check.py --interop --p
 ```
 
 Use a dedicated PostgreSQL test database with schema creation privileges. The suite creates
-random schemas inside transactions and rolls them back. SQLite databases live in memory.
+random schemas inside transactions and rolls them back for single-connection tests.
+Concurrency checks commit in a dedicated random schema and drop it during cleanup.
+SQLite uses memory or a temporary file for multi-connection checks.
 
 ## External adapter protocol
 
@@ -85,3 +87,37 @@ removes the ID. The generic mode checks full reads. The typed forms suite also u
 [Optional starter compatibility](../.github/workflows/starters.yml) runs on manual dispatch
 against the two pinned upstream revisions. A native mismatch fails this job independently
 of the core suite, including when legacy conversion succeeds.
+
+## From a model without a schema compiler
+
+[direct.mjs](direct.mjs) is a second implementation of the record contract. It reads an already
+validated Entity document and the portable JSON constraint catalog using Node built-ins. It does
+not import a reference codec, invoke Python or use the compiled read/write contracts. This is an
+in-repository implementation. Independent third-party review remains a separate exercise.
+
+```sh
+node interop/direct.mjs examples/v3/cms.json posts create < examples/v3/post.create.json
+python3 tools/check.py --model-adapter ./my-implementation
+```
+
+The runner passes three arguments to each model adapter (model path, collection, mode).
+Read one raw JSON value on stdin. Write the full read row or explicit create/patch values on
+stdout. Use exit 1 for invalid data and exit 2 for infrastructure failures. The runner omits
+ENTITY_RECORD_SCHEMA. The adapter implements Entity semantics only. The bundled script runs
+under `--interop` against read and write fixtures, raw wire literals and all cabinet read rows.
+
+## Storage and concurrency checks
+
+- [Generated cases](../tools/test_portability.py) use a reproducible seed (81503), check equivalent
+  field permutations, generate 120 rows across 20 models and exercise 360 invalid mutations.
+  The database test writes actual tables and join rows, then reconstructs logical records.
+  With `--postgres`, each of the five cabinets and each generated model makes a SQLite →
+  PostgreSQL → fresh SQLite round trip. The fixtures have acyclic insertion dependencies and
+  sorted relation sets. The test covers logical data transfer. Native dump restoration is outside its scope.
+- Each engine applies 200 changes to a populated model, including a defaulted field, an index,
+  renames, metadata and historical receipt replay. Seed 24601 fixes the operation sequence.
+- [Concurrency checks](../tools/test_concurrency.py) use two connections and check the committed
+  outcome of competing version writes, a final invitation slot and opposing graph edits. SQLite
+  uses BEGIN IMMEDIATE. PostgreSQL takes row locks in a fixed order for the graph fixture.
+  The counter examples use conditional updates. Production deployments must also protect
+  concurrent inserts, check permissions and handle retries according to their isolation policy.

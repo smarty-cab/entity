@@ -84,8 +84,10 @@ exact keys. See the [exchange model](conformance/model.json).
 - Entity integer and money fields and inline JSON schemas of type integer accept optional
   inclusive `minimum` and `maximum` in the portable integer range. Money bounds use minor units.
   Reject inverted limits and invalid defaults. Check these limits on every non-null value.
-  Scalar columns use SQL CHECKs. For explicitly bounded columns SQLite also checks integer
-  storage after affinity conversion. JSON documents still require application validation.
+  SQL CHECKs enforce scalar bounds. SQLite checks integer storage after affinity conversion
+  on every non-null integer, money and version column, even without explicit bounds.
+  For example, 1.5 cannot be stored there. SQLite can convert 1.0 to integer storage.
+  Validate original JSON tokens separately. JSON documents still require application validation.
 - In an inline schema of type string, use at most one of `pattern` and `format`. Accept only
   the exact expressions and format names in the [portable catalog](json-constraints.json).
   Reject unlisted expressions before compiling them. This keeps matching consistent across
@@ -161,7 +163,9 @@ plans and will not break v3.0 compatibility. See [fingerprint and migration rule
 
 ## Compatibility
 
-Models without the new constraints keep their existing DDL and fingerprint. An explicit
+The stricter SQLite projection changes physical DDL for existing integer, money and version
+columns without changing the logical model fingerprint. Keep earlier installations pinned.
+See the [SQLite upgrade notes](changeset.md#sqlite-integer-storage). An explicit
 bound or nested assertion participates in model identity. Consumers of older RC snapshots
 must upgrade their validators before accepting these keywords. Adding limits to an existing
 field requires a separately reviewed migration and data audit. ChangeSet v3.0 does not infer

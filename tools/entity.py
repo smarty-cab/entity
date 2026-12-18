@@ -450,7 +450,7 @@ def projection(app, engine):
             if t in ("integer", "money"):
                 low, high = f.get("minimum", -MAX), f.get("maximum", MAX)
                 col += f" CHECK ({key} BETWEEN {low} AND {high})"
-                if not pg and ("minimum" in f or "maximum" in f):
+                if not pg:
                     col += f" CHECK ({key} IS NULL OR typeof({key}) = 'integer')"
             if t == "enum":
                 opts = ", ".join(
@@ -465,6 +465,8 @@ def projection(app, engine):
             cols.extend(["created_at TEXT NOT NULL", "updated_at TEXT NOT NULL"])
         if c.get("versioned"):
             cols.append(f"version {number} NOT NULL DEFAULT 1 CHECK (version BETWEEN 1 AND {MAX})")
+            if not pg:
+                cols[-1] += " CHECK (typeof(version) = 'integer')"
         tables[name] = f"CREATE TABLE {table} (\n  " + ",\n  ".join(cols) + "\n);"
         indices.update(indexes(c))
     return {

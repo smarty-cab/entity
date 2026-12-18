@@ -118,3 +118,34 @@ def sql(database, engine, conflict, reject):
         rows = db.execute(f"SELECT exact_value FROM samples ORDER BY {key}").fetchall()
         check([r[0] for r in rows] == values, "lossy decimal order")
     print("OK", engine, "bounded money and exact 38-digit decimal order")
+
+
+def rule_contract(reject):
+    from entity import Schema
+
+    Schema.check_schema(rules.RULE_SCHEMA.schema)
+    check(set(rules.VALUES) == set(rules.RULE_SCHEMA.schema["$defs"]["policy"]["enum"]), "policy drift")
+    for schema in rules.VALUES.values():
+        Schema.check_schema(schema)
+    app = model({"name": "quantity", "type": "integer"})
+    app["collections"][0]["fields"].append({"name": "capacity", "type": "integer", "default": 1})
+    doc = {
+        "models": {"test": {"samples": [{"op": "lte", "left": "quantity", "right": "capacity"}]}},
+        "formats": {},
+    }
+    check(
+        rules.write(app, "samples", {"quantity": 1}, document=doc) == {"quantity": 1, "capacity": 1},
+        "custom model",
+    )
+    reject(rules.write, app, "samples", {"quantity": 2}, None, doc)
+    reject(rules.bind_rules, app, rules.EXAMPLES)
+    for bad in [
+        {"op": "lte", "left": "quantity", "right": "missing"},
+        {"op": "lte", "left": "quantity", "right": "capacity", "extra": True},
+        {"op": "acyclic", "key": "quantity"},
+        {"op": "exactlyOne", "keys": ["quantity", "quantity"]},
+        {"op": "value", "key": "quantity", "policy": "slug"},
+        {"op": "unknown"},
+    ]:
+        reject(rules.bind_rules, app, {"models": {"test": {"samples": [bad]}}, "formats": {}})
+    print("OK standalone rule binding and invalid rule documents")

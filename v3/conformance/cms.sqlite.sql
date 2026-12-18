@@ -25,7 +25,7 @@ CREATE TABLE "posts" (
   "seo" TEXT NOT NULL DEFAULT '{}',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
-  version INTEGER NOT NULL DEFAULT 1 CHECK (version BETWEEN 1 AND 9007199254740991)
+  version INTEGER NOT NULL DEFAULT 1 CHECK (version BETWEEN 1 AND 9007199254740991) CHECK (typeof(version) = 'integer')
 );
 CREATE TABLE "comments" (
   id TEXT PRIMARY KEY NOT NULL,
@@ -38,7 +38,7 @@ CREATE TABLE "settings" (
   id TEXT PRIMARY KEY NOT NULL,
   "site_name" TEXT NOT NULL,
   "home_url" TEXT NOT NULL,
-  version INTEGER NOT NULL DEFAULT 1 CHECK (version BETWEEN 1 AND 9007199254740991)
+  version INTEGER NOT NULL DEFAULT 1 CHECK (version BETWEEN 1 AND 9007199254740991) CHECK (typeof(version) = 'integer')
 );
 CREATE TABLE "post_tags" (
   source_id TEXT NOT NULL REFERENCES "posts"(id) ON DELETE CASCADE,

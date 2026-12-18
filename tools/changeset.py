@@ -8,6 +8,7 @@ from copy import deepcopy
 
 from catalog import verify
 from entity import (
+    MAX,
     ROOT,
     Schema,
     ValidationError,
@@ -214,13 +215,16 @@ def bind(db, app, revision=0):
     check(type(revision) is int and 0 <= revision < 2**53, "invalid initial revision")
     with transaction(db) as (engine, mark):
         verify(db, app, engine)
+        rev = f"BIGINT NOT NULL CHECK(revision BETWEEN 0 AND {MAX})"
+        if engine == "sqlite":
+            rev += " CHECK(typeof(revision) = 'integer')"
         db.execute(
             "CREATE TABLE _entity_state (id INTEGER PRIMARY KEY CHECK(id=1), "
-            "revision BIGINT NOT NULL, model TEXT NOT NULL, checksum TEXT NOT NULL)"
+            f"revision {rev}, model TEXT NOT NULL, checksum TEXT NOT NULL)"
         )
         db.execute(
             "CREATE TABLE _entity_changes (token TEXT PRIMARY KEY, hash TEXT NOT NULL, "
-            "revision BIGINT NOT NULL, fingerprint TEXT NOT NULL)"
+            f"revision {rev}, fingerprint TEXT NOT NULL)"
         )
         db.execute(
             f"INSERT INTO _entity_state VALUES(1,{mark},{mark},{mark})",
@@ -295,7 +299,8 @@ def apply(db, change):
         if previous:
             check(previous[0] == hash_, "idempotency key reused with a different request")
             check(
-                previous[1] == change["baseRevision"] + 1
+                type(previous[1]) is int
+                and previous[1] == change["baseRevision"] + 1
                 and previous[1] <= revision
                 and previous[2] == change["toFingerprint"],
                 "invalid replay receipt",
@@ -317,7 +322,8 @@ def apply(db, change):
             (revision + 1, canonical(doc).decode(), digest([revision + 1, doc])),
         )
         db.execute(
-            "INSERT INTO _entity_changes VALUES (" + ",".join([mark] * 4) + ")", (token, hash_, *receipt)
+            "INSERT INTO _entity_changes VALUES (" + ",".join([mark] * 4) + ")",
+            (token, hash_, *receipt),
         )
         return {
             "replayed": False,
