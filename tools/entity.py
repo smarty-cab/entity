@@ -404,6 +404,13 @@ def projection(app, engine):
     types = REGISTRY["types"]
     number = types["integer"][engine]
     keys = {c["name"]: number if c["idStrategy"] == "integer" else "TEXT" for c in app["collections"]}
+
+    def reference_check(key, target):
+        # SQLite foreign key enforcement is connection-local. Check the ID domain independently.
+        if pg or keys[target] != number:
+            return ""
+        return f" CHECK ({key} IS NULL OR (typeof({key}) = 'integer' AND {key} BETWEEN 1 AND {MAX}))"
+
     tables, columns, constraints, joins, indices = {}, {}, {}, {}, {}
     for c in app["collections"]:
         name = c["name"]
@@ -425,8 +432,10 @@ def projection(app, engine):
                 target = f["target"]
                 joins[f["through"]] = (
                     f'CREATE TABLE "{snake(f["through"])}" (\n'
-                    f"  source_id {keys[name]} NOT NULL REFERENCES {table}(id) ON DELETE CASCADE,\n"
-                    f'  target_id {keys[target]} NOT NULL REFERENCES "{snake(target)}"(id) ON DELETE CASCADE,\n'
+                    f"  source_id {keys[name]} NOT NULL{reference_check('source_id', name)}"
+                    f" REFERENCES {table}(id) ON DELETE CASCADE,\n"
+                    f"  target_id {keys[target]} NOT NULL{reference_check('target_id', target)}"
+                    f' REFERENCES "{snake(target)}"(id) ON DELETE CASCADE,\n'
                     "  PRIMARY KEY (source_id, target_id)\n);"
                 )
                 continue
@@ -458,7 +467,7 @@ def projection(app, engine):
                 )
                 col += f" CHECK ({key} IN ({opts}))"
             if t == "belongsTo" and not pg:
-                col += " " + ref
+                col += reference_check(key, f["target"]) + " " + ref
             columns[name, f["name"]] = col
             cols.append(col)
         if c.get("timestamps"):

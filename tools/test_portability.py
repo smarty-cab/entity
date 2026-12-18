@@ -1,6 +1,9 @@
 """Reproducible model generation, physical round trips and migration endurance."""
 
 import random
+import sqlite3
+import tempfile
+from contextlib import closing
 from copy import deepcopy
 
 import changeset
@@ -11,6 +14,7 @@ from entity import (
     canonical,
     check,
     column,
+    ddl,
     fingerprint,
     load,
     parse,
@@ -50,6 +54,55 @@ def sqlite_storage(database, conflict):
         conflict(db, "INSERT INTO _entity_changes VALUES('a','b',1.5,'c')")
         check(db.execute("PRAGMA integrity_check").fetchone() == ("ok",), "bad SQLite integrity")
     print("OK SQLite storage classes for unbounded integers, money, versions and revisions")
+
+
+def sqlite_references(conflict):
+    sales = load(ROOT / "examples/v3/crm-pim.json")
+    companies = next(c for c in sales["collections"] if c["name"] == "companies")
+    companies["fields"].append(
+        {"name": "partners", "type": "manyToMany", "target": "companies", "through": "partnerships"}
+    )
+    restaurant = load(ROOT / "examples/v3/cabinets/restaurant-pim.entity.json")
+    with tempfile.TemporaryDirectory() as tmp:
+        path = tmp + "/references.sqlite"
+        with closing(sqlite3.connect(path)) as owner:
+            owner.executescript(ddl(sales, "sqlite") + ddl(restaurant, "sqlite"))
+            owner.executescript("""
+                INSERT INTO companies(name) VALUES ('A'), ('B');
+                INSERT INTO contacts VALUES ('01M8Z2F326RMQZTZ6DK2JQADCG', 1, 'a@example.org');
+                INSERT INTO partnerships VALUES (1, 2);
+                INSERT INTO tables(label) VALUES ('A');
+                INSERT INTO reservations(id, table_id, guest_name, starts_at, created_at, updated_at)
+                VALUES ('01M8Z2F326RMQZTZ6DK2JQADCH', 1, 'A', '2026-12-04T10:00',
+                        '2026-12-04T09:00:00Z', '2026-12-04T09:00:00Z');
+                INSERT INTO orders(id, table_id, currency, created_at, updated_at)
+                VALUES ('01M8Z2F326RMQZTZ6DK2JQADCJ', 1, 'EUR',
+                        '2026-12-04T09:00:00Z', '2026-12-04T09:00:00Z');
+            """)
+        with closing(sqlite3.connect(path, isolation_level=None)) as db:
+            db.execute("PRAGMA foreign_keys=OFF")
+            check(db.execute("PRAGMA foreign_keys").fetchone() == (0,), "expected FK checks off")
+            for table, key in [
+                ("contacts", "company_id"),
+                ("reservations", "table_id"),
+                ("orders", "table_id"),
+                ("partnerships", "source_id"),
+                ("partnerships", "target_id"),
+            ]:
+                for invalid in ("1.5", "'abc'", "x'01'", "0", "-1", str(MAX + 1)):
+                    conflict(db, f"UPDATE {table} SET {key}={invalid}")
+            conflict(db, "UPDATE contacts SET company_id=NULL")
+            db.execute(f"UPDATE contacts SET company_id={MAX}")
+            db.execute("UPDATE contacts SET company_id=1")
+            db.execute("PRAGMA foreign_keys=ON")
+            conflict(db, "UPDATE contacts SET company_id=3")
+            db.execute("DELETE FROM tables")
+            for table in ("reservations", "orders"):
+                check(
+                    db.execute(f"SELECT table_id FROM {table}").fetchone() == (None,), "setNull failed"
+                )
+            check(not db.execute("PRAGMA foreign_key_check").fetchall(), "dangling references")
+    print("OK SQLite integer references with FK enforcement off and on")
 
 
 def transfer(db, engine, app, source):

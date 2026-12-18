@@ -927,6 +927,7 @@ if __name__ == "__main__":
     test_cabinets.bounds(args.interop, reject)
     test_cabinets.rule_contract(reject)
     test_portability.sqlite_storage(database, conflict)
+    test_portability.sqlite_references(conflict)
     test_portability.generated(database, args.postgres, reject)
     with tempfile.TemporaryDirectory() as tmp:
         adapters = build(tmp) if args.interop else []

@@ -123,8 +123,10 @@ API clients, need their own versioned migration or projection. Opening a model n
 ## SQLite integer storage
 
 Always pin the implementation revision alongside the model fingerprint. The SQLite projection
-now checks the stored type for every non-null integer, money and version. New journal tables
-also constrain revision values. A database built with weaker column checks can fail catalog
+checks the stored type for every non-null integer, money, version and integer reference.
+Include belongsTo columns and integer endpoints of join tables in the audit. Check IDs
+against 1–9007199254740991. New journal tables also constrain revision values.
+A database built with weaker column checks can fail catalog
 verification even when the logical model has stayed identical. This failure is intentional.
 
 Keep the old adapter available for existing deployments. For an explicit upgrade, stop writes,

@@ -139,6 +139,9 @@ calendar values, exact decimals, lengths and nested documents before writing.
   values on that row. Add a composite unique index only when the domain forbids repeated pairs.
   Do not maintain a second generated set for the same relationship. Compare `dishes.modifierGroups`
   and `orderItemModifiers` in the [restaurant model](../examples/v3/cabinets/restaurant-pim.entity.json).
+- SQLite checks every non-null integer reference (belongsTo and both sides of generated
+  joins) for integer storage and the ID range 1–9007199254740991. Target existence and
+  deletion policies still require foreign key enforcement.
 - Self references allow graphs. A foreign key alone cannot guarantee a tree. Validate acyclicity
   for hierarchical relationships in the application, including during bulk imports.
 - Indexes list logical field names in order. Use the underlying foreignKey for belongsTo.
@@ -163,8 +166,8 @@ plans and will not break v3.0 compatibility. See [fingerprint and migration rule
 
 ## Compatibility
 
-The stricter SQLite projection changes physical DDL for existing integer, money and version
-columns without changing the logical model fingerprint. Keep earlier installations pinned.
+The stricter SQLite projection changes physical DDL for integer, money, version and integer
+reference columns without changing the logical model fingerprint. Keep earlier installations pinned.
 See the [SQLite upgrade notes](changeset.md#sqlite-integer-storage). An explicit
 bound or nested assertion participates in model identity. Consumers of older RC snapshots
 must upgrade their validators before accepting these keywords. Adding limits to an existing
